@@ -457,10 +457,17 @@ function AppShell() {
             <button
               type="button"
               onClick={toggleLang}
-              aria-label="Toggle language between English and Persian"
-              className="text-[#8a8a8a] hover:text-[#dc1f3a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Toggle language between Persian and English"
+              dir="ltr"
+              className="whitespace-nowrap shrink-0 cursor-pointer py-1 px-1.5 text-[12px] blood-ltr transition-colors border-b border-transparent hover:border-[#dc1f3a]"
             >
-              {lang === 'en' ? 'فارسی' : 'en'}
+              <span className={lang === 'fa' ? 'text-[#ffffff] font-bold' : 'text-[#686868]'}>
+                FA
+              </span>
+              <span className="mx-1 text-[#686868]">/</span>
+              <span className={lang === 'en' ? 'text-[#ffffff] font-bold' : 'text-[#686868]'}>
+                EN
+              </span>
             </button>
             <button
               type="button"
@@ -478,10 +485,17 @@ function AppShell() {
             <button
               type="button"
               onClick={toggleLang}
-              aria-label="Toggle language between English and Persian"
-              className="text-[#8a8a8a] hover:text-[#dc1f3a] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label="Toggle language between Persian and English"
+              dir="ltr"
+              className="whitespace-nowrap shrink-0 cursor-pointer py-1 px-1.5 text-[12px] blood-ltr transition-colors border-b border-transparent hover:border-[#dc1f3a]"
             >
-              {lang === 'en' ? 'فارسی' : 'en'}
+              <span className={lang === 'fa' ? 'text-[#ffffff] font-bold' : 'text-[#686868]'}>
+                FA
+              </span>
+              <span className="mx-1 text-[#686868]">/</span>
+              <span className={lang === 'en' ? 'text-[#ffffff] font-bold' : 'text-[#686868]'}>
+                EN
+              </span>
             </button>
             <button
               type="button"
