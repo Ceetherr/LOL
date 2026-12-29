@@ -29,16 +29,16 @@ export function CompareSection({locale}: CompareSectionProps) {
 
         {/* Minimal borderless comparison table — no vertical or outer grid lines */}
         <div className="overflow-x-auto editorial-scroll -mx-2 px-2">
-          <table className="w-full min-w-[780px] border-collapse text-start">
+          <table className="w-full min-w-[840px] border-collapse text-start">
             <thead>
               <tr className="border-b border-[#eae6df]/25 text-[12px] text-[#8a8a8a] font-normal">
-                <th className="py-3.5 pe-6 font-normal text-start w-[18%]">
+                <th className="py-3.5 pe-6 font-normal text-start w-[22%]">
                   {copy.compare.columns.language}
                 </th>
-                <th className="py-3.5 pe-6 font-normal text-start w-[20%]">
+                <th className="py-3.5 pe-6 font-normal text-start w-[18%]">
                   {copy.compare.columns.firstResult}
                 </th>
-                <th className="py-3.5 pe-6 font-normal text-start w-[20%]">
+                <th className="py-3.5 pe-6 font-normal text-start w-[18%]">
                   {copy.compare.columns.mainUse}
                 </th>
                 <th className="py-3.5 pe-6 font-normal text-start w-[14%]">
@@ -72,7 +72,7 @@ export function CompareSection({locale}: CompareSectionProps) {
                         />
                         <bdi
                           dir="ltr"
-                          className="font-mono-num text-[14px] font-bold text-[#eae6df]"
+                          className="font-mono-num text-[14px] font-bold text-[#eae6df] rtl:text-right ltr:text-left whitespace-nowrap"
                         >
                           {lang.name[locale]}
                         </bdi>
