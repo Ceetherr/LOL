@@ -74,7 +74,7 @@ export const LANGUAGES: LanguageEntry[] = [
     status: 'LIVE',
     category: 'SYSTEMS',
     url: 'https://lol-blood.vercel.app',
-    mirrorUrl: '',
+    mirrorUrl: 'https://github.com/Ceetherr/LOL/tree/main/blood',
     stampSeed: 1,
     indexCode: '01',
     latinName: 'Blood',
