@@ -1,0 +1,529 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Anton", "Lalezar", sans-serif;
+  --font-sans: "JetBrains Mono", "Vazirmatn", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-fa: "Vazirmatn", system-ui, sans-serif;
+  --font-fa-display: "Lalezar", "Vazirmatn", system-ui, sans-serif;
+
+  --color-ink-bg: #0a0a0a;
+  --color-ink-fill: #141414;
+  --color-ink-fill-hover: #1b1b1b;
+  --color-ink-line: #262626;
+  --color-ink-line-strong: #383838;
+
+  --color-ink-white: #ffffff;
+  --color-ink-muted: #8a8a8a;
+  --color-ink-dim: #686868;
+
+  --color-crimson: #dc1f3a;
+  --color-crimson-hover: #f23652;
+
+  --color-code-type: #a8a195;
+  --color-code-lit: #d1bc8c;
+}
+
+@layer base {
+  html {
+    background-color: #0a0a0a;
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: clamp(14px, 14px + 0.1vw, 16px);
+    line-height: 1.7;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #0a0a0a;
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: clamp(14px, 14px + 0.1vw, 16px);
+    line-height: 1.7;
+  }
+
+  html[lang="fa"],
+  html[lang="fa"] body {
+    font-family: var(--font-fa);
+    letter-spacing: 0;
+  }
+
+  html[lang="fa"] h1,
+  html[lang="fa"] h2,
+  html[lang="fa"] h3,
+  html[lang="fa"] h4,
+  html[lang="fa"] .ink-section-title,
+  html[lang="fa"] .ink-tab,
+  html[lang="fa"] .ink-stamp {
+    font-family: var(--font-fa) !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+  }
+
+  html[lang="fa"] .ink-wordmark {
+    font-family: var(--font-display) !important;
+    letter-spacing: 0.02em !important;
+    text-transform: uppercase !important;
+  }
+
+  ::selection {
+    background-color: #dc1f3a;
+    color: #0a0a0a;
+  }
+
+  code, pre, textarea.code-input, .blood-ltr {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    text-align: left;
+  }
+
+  .blood-ltr-inline {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline;
+  }
+
+  .blood-inline-code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline;
+    background-color: #141414;
+    border-radius: 2px;
+    padding: 0.05em 0.4ch;
+    margin-inline: 0.1em;
+    color: #d1bc8c;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Focus ring for WCAG keyboard accessibility */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 1px solid #dc1f3a;
+    outline-offset: 2px;
+  }
+}
+
+/* ============================================================
+   TEXT: Printed Ink Editorial System
+   ============================================================ */
+
+.ink-wordmark {
+  font-family: var(--font-display);
+  color: #dc1f3a;
+  font-weight: 400;
+  font-size: clamp(44px, 5vw, 62px);
+  line-height: 0.88;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.ink-wordmark-glow {
+  position: relative;
+}
+
+.ink-wordmark-glow::before {
+  content: "";
+  position: absolute;
+  inset: -32px -12px;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgba(220, 31, 58, 0.16) 0%,
+    rgba(220, 31, 58, 0.05) 56%,
+    transparent 100%
+  );
+  z-index: 0;
+}
+
+@media (min-width: 768px) {
+  .ink-wordmark-glow::before {
+    inset: -40px -24px;
+  }
+}
+
+.ink-section-title {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 1.3em;
+  line-height: 1.25;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+  font-stretch: condensed;
+}
+
+.ink-lowercase {
+  text-transform: lowercase;
+}
+
+/* ============================================================
+   SIGNATURE 1: Rubber-stamp highlights
+   Bold UPPERCASE #0a0a0a on rough crimson ::before block
+   Text stays razor sharp above the displaced block layer.
+   ============================================================ */
+
+.ink-stamp {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.5ch;
+  color: #0a0a0a;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  white-space: nowrap;
+  z-index: 0;
+  isolation: isolate;
+  vertical-align: baseline;
+  font-size: 0.88em;
+}
+
+.ink-stamp::before {
+  content: "";
+  position: absolute;
+  inset: -0.04em 0;
+  background-color: #dc1f3a;
+  border-radius: 2px;
+  z-index: -1;
+  filter: url(#stamp-1);
+  pointer-events: none;
+}
+
+.ink-stamp[data-seed="2"]::before {
+  filter: url(#stamp-2);
+}
+
+.ink-stamp[data-seed="3"]::before {
+  filter: url(#stamp-3);
+}
+
+.ink-stamp[data-seed="4"]::before {
+  filter: url(#stamp-4);
+}
+
+.ink-stamp[data-seed="5"]::before {
+  filter: url(#stamp-5);
+}
+
+.ink-stamp-white::before {
+  background-color: #ffffff;
+}
+
+.ink-stamp-muted {
+  color: #0a0a0a;
+}
+
+.ink-stamp-muted::before {
+  background-color: #8a8a8a;
+}
+
+.ink-stamp-hit {
+  animation: stamp-hit 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stamp-hit {
+  0% {
+    transform: scale(1.1);
+    opacity: 0.72;
+  }
+  65% {
+    transform: scale(0.985);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Token-level rubber stamp inside code samples */
+.tok-stamp {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.4ch;
+  color: #0a0a0a !important;
+  font-weight: 700;
+  text-transform: uppercase;
+  isolation: isolate;
+  z-index: 0;
+  border-radius: 2px;
+  line-height: 1.25;
+}
+
+.tok-stamp::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px;
+  background-color: #dc1f3a;
+  border-radius: 2px;
+  z-index: -1;
+  filter: url(#stamp-2);
+}
+
+/* ============================================================
+   TABS: Uppercase, grey idle, white active, thin grey line,
+   rough hand-inked crimson stroke under active tab.
+   ============================================================ */
+
+.ink-tab-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 1.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ink-tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.ink-tab {
+  position: relative;
+  padding: 0.35rem 0 0.55rem;
+  font-size: 0.85em;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8a8a8a;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.ink-tab:hover {
+  color: #ffffff;
+}
+
+.ink-tab::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background-color: #303030;
+  pointer-events: none;
+}
+
+.ink-tab[data-active="true"] {
+  color: #ffffff;
+}
+
+.ink-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: -1px;
+  height: 3px;
+  background-color: #dc1f3a;
+  border-radius: 1px;
+  filter: url(#ink-stroke);
+  transform-origin: left center;
+  animation: ink-stroke-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  pointer-events: none;
+}
+
+html[dir="rtl"] .ink-tab[data-active="true"]::after {
+  transform-origin: right center;
+}
+
+@keyframes ink-stroke-in {
+  from {
+    transform: scaleX(0.2);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* ============================================================
+   SURFACE TEXTURE: Subtle screen-printed SVG grain overlay
+   ============================================================ */
+
+.ink-grain-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.042;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+/* ============================================================
+   LAYOUT: Max width 1200px, gutters clamp(16px, 4vw, 48px)
+   ============================================================ */
+
+.ink-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 48px);
+}
+
+/* Section grid: 260px rail on wide, split row on medium, stack on phone */
+.ink-section-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .ink-section-rail {
+    display: grid;
+    grid-template-columns: minmax(180px, 240px) 1fr;
+    gap: 1.5rem 2.5rem;
+    align-items: start;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ink-section-grid {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 3rem 4rem;
+    align-items: start;
+  }
+}
+
+/* Subtle embedded app demo window (ONLY for live interactive demos) */
+.ink-demo-window {
+  background-color: #0e0e0e;
+  border: 1px solid #242424;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+/* Flat faint fill control (no border) */
+.ink-fill-btn {
+  background-color: #141414;
+  color: #ffffff;
+  border: 0;
+  border-radius: 2px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.ink-fill-btn:hover {
+  background-color: #1f1f1f;
+}
+
+.ink-crimson-btn {
+  background-color: #dc1f3a;
+  color: #0a0a0a;
+  font-weight: 700;
+  border: 0;
+  border-radius: 2px;
+  transition: background-color 150ms ease;
+}
+
+.ink-crimson-btn:hover {
+  background-color: #f23652;
+}
+
+/* ============================================================
+   CODE SYNTAX: strictly printed-ink palette
+   keywords crimson, names white, punctuation grey,
+   types #a8a195, strings/numbers #d1bc8c, comments #686868
+   ============================================================ */
+
+.tok-keyword { color: #dc1f3a; font-weight: 600; }
+.tok-effect { color: #dc1f3a; font-weight: 600; }
+.tok-type { color: #a8a195; }
+.tok-fn { color: #ffffff; font-weight: 500; }
+.tok-string { color: #d1bc8c; }
+.tok-interp { color: #d1bc8c; }
+.tok-number { color: #d1bc8c; }
+.tok-comment { color: #686868; font-style: italic; }
+.tok-variant { color: #a8a195; }
+.tok-attr { color: #8a8a8a; }
+.tok-operator { color: #8a8a8a; }
+.tok-bool { color: #d1bc8c; }
+.tok-plain { color: #ffffff; }
+
+/* Shared exact typography geometry for overlay code editor */
+.blood-editor-metrics {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.7;
+  letter-spacing: 0px;
+  tab-size: 4;
+  white-space: pre;
+}
+
+/* Error underline squiggle */
+.blood-squiggle-error {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #dc1f3a;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.blood-squiggle-warning {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #d1bc8c;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* Precision dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 1px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #404040;
+}
+
+/* Smooth panel fade */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-panel-in {
+  animation: panel-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
