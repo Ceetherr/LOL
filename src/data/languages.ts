@@ -23,6 +23,8 @@ export interface LanguageEntry {
   /** Ink color used inside the LIVE stamp when hovered over the accent color */
   stampInkColor: string;
   status: GuideStatus;
+  /** Optional custom status label (e.g. BETA / نسخه آزمایشی) shown instead of the default status text */
+  statusBadge?: BilingualText;
   category: LanguageCategory;
   /** Standalone guide URL (used when status === 'LIVE') */
   url?: string;
@@ -72,9 +74,13 @@ export const LANGUAGES: LanguageEntry[] = [
     accentColor: '#dc1f3a',
     stampInkColor: '#f4f4f2',
     status: 'LIVE',
+    statusBadge: {
+      fa: 'نسخه آزمایشی',
+      en: 'BETA',
+    },
     category: 'SYSTEMS',
-    url: 'https://lol-blood.vercel.app',
-    mirrorUrl: 'https://github.com/Ceetherr/LOL/tree/main/blood',
+    url: 'https://blood-lol.vercel.app',
+    mirrorUrl: 'https://github.com/learn-out-loud/blood',
     stampSeed: 1,
     indexCode: '01',
     latinName: 'Blood',
@@ -318,8 +324,9 @@ export const LANGUAGES: LanguageEntry[] = [
     id: 'go',
     accentColor: '#6e9094',
     stampInkColor: '#0a0a0a',
-    status: 'PLANNED',
+    status: 'LIVE',
     category: 'CORE',
+    url: 'https://go-lol.vercel.app',
     stampSeed: 2,
     indexCode: '06',
     latinName: 'Go',
@@ -336,8 +343,31 @@ export const LANGUAGES: LanguageEntry[] = [
       en: 'beginner–mid',
     },
     browserRunnable: {
-      fa: 'قراره با شبیه‌ساز اجرا بیاد',
-      en: 'planned trace sandbox',
+      fa: 'اجرا تو مرورگر + راهنمای آفلاین',
+      en: 'runs in browser + offline',
+    },
+    compare: {
+      featured: true,
+      firstResult: {
+        fa: 'یه ابزار خط فرمان یا سرویس وب سریع تو یک فایل اجرایی',
+        en: 'a fast CLI tool or small web service in one binary',
+      },
+      mainUse: {
+        fa: 'سرویس‌های شبکه، ابزارهای CLI، کار همزمان و بک‌اند',
+        en: 'network services, CLI tools, concurrency, backends',
+      },
+      learningCurve: {
+        fa: 'ساده و سرراست؛ دستورهای کم و خوانا',
+        en: 'clean & direct; small keyword set',
+      },
+      runsWhere: {
+        fa: 'فایل اجرایی بومی + تمرین‌گاه مرورگر',
+        en: 'native binary + browser lab',
+      },
+      mentalModel: {
+        fa: 'کد صریح، خطاهای واضح و همزمانی با گوروتین و کانال',
+        en: 'explicit errors & goroutines over channels',
+      },
     },
   },
   {
@@ -480,8 +510,8 @@ export const LEARNING_PATHS: LearningPath[] = [
       {
         languageId: 'blood',
         note: {
-          fa: 'همین الان می‌تونی با ایمنی صریح حافظه و قابلیت‌ها شروع کنی؛ راهنماش آماده‌ست.',
-          en: 'start now with explicit capability safety — the full guide is live.',
+          fa: 'همین الان می‌تونی با ایمنی صریح حافظه و قابلیت‌ها شروع کنی؛ نسخه آزمایشی‌ش فعلاً در دسترسه.',
+          en: 'start now with explicit capability safety — an early beta guide is live.',
         },
       },
       {
@@ -574,6 +604,7 @@ export const COMPARED_LANGUAGES: LanguageEntry[] = [
   'js-ts',
   'html-css',
   'sql',
+  'go',
   'blood',
 ]
   .map((id) => LANGUAGE_BY_ID[id])
