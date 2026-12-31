@@ -1,0 +1,295 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0a0a0a;
+  --surface-faint: #141414;
+  --surface-hover: #1b1b1b;
+  --border-hairline: #262626;
+  --text-primary: #ffffff;
+  --text-secondary: #8a8a8a;
+  --text-tertiary: #686868;
+  --accent: #5ea4b8;
+  --accent-hover: #76bdd1;
+  --danger: #dc1f3a;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-fa: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+  --font-hero: 'Anton', Impact, sans-serif;
+  --font-fa-display: 'Lalezar', 'Vazirmatn', sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg);
+    color: var(--text-primary);
+    min-height: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "liga" 1, "calt" 1;
+  }
+
+  html[lang="fa"] body {
+    font-family: var(--font-fa);
+  }
+
+  html[lang="en"] body {
+    font-family: var(--font-mono);
+  }
+
+  code,
+  pre,
+  textarea.go-code-input,
+  .font-code {
+    font-family: var(--font-mono);
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-variant-ligatures: contextual;
+  }
+
+  ::selection {
+    background: rgba(94, 164, 184, 0.28);
+    color: #ffffff;
+  }
+}
+
+/* Fixed ~4% SVG grain overlay over viewport */
+.ink-grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.042;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+/* Hero radial ink wash — closest-side so RTL/narrow viewports never clip hard lines */
+.hero-ink-wash {
+  position: relative;
+}
+
+.hero-ink-wash::before {
+  content: '';
+  position: absolute;
+  inset: -32px -12px;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    closest-side at 50% 50%,
+    rgba(94, 164, 184, 0.16) 0%,
+    rgba(94, 164, 184, 0.06) 52%,
+    transparent 100%
+  );
+}
+
+@media (min-width: 768px) {
+  .hero-ink-wash::before {
+    inset: -40px -24px;
+  }
+}
+
+/* Hero GO wordmark */
+.hero-wordmark {
+  font-family: var(--font-hero);
+  font-size: clamp(44px, 7vw, 62px);
+  line-height: 0.92;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  text-transform: uppercase;
+  user-select: none;
+}
+
+/* Stamp Ink CTA primitive */
+.stamp-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 13px;
+  color: #0a0a0a;
+  background: transparent;
+  border: 0;
+  max-width: 100%;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: transform 140ms ease, color 140ms ease;
+  isolation: isolate;
+}
+
+html[lang='en'] .stamp-btn {
+  letter-spacing: 0.02em;
+}
+
+.stamp-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--accent);
+  border-radius: 2px;
+  filter: url(#stamp-1);
+  transition: background-color 140ms ease;
+}
+
+.stamp-btn[data-variant='2']::before {
+  filter: url(#stamp-2);
+}
+
+.stamp-btn[data-variant='3']::before {
+  filter: url(#stamp-3);
+}
+
+.stamp-btn[data-variant='4']::before {
+  filter: url(#stamp-4);
+}
+
+.stamp-btn[data-variant='5']::before {
+  filter: url(#stamp-5);
+}
+
+.stamp-btn:hover:not(:disabled)::before {
+  background-color: var(--accent-hover);
+}
+
+.stamp-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.stamp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Secondary printed outline button */
+.ink-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #ffffff;
+  background: #141414;
+  border: 1px solid #262626;
+  max-width: 100%;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.ink-btn:hover:not(:disabled) {
+  background: #1b1b1b;
+  border-color: #3a3a3a;
+}
+
+.ink-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* InkTabs rough animated underline */
+.ink-tab-btn {
+  position: relative;
+  padding: 10px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #8a8a8a;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+
+html[lang='en'] .ink-tab-btn {
+  letter-spacing: 0.04em;
+}
+
+.ink-tab-btn:hover {
+  color: #ffffff;
+}
+
+.ink-tab-btn[data-active='true'] {
+  color: #ffffff;
+}
+
+.ink-tab-btn::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent);
+  filter: url(#ink-stroke);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[dir='rtl'] .ink-tab-btn::after {
+  transform-origin: right center;
+}
+
+.ink-tab-btn[data-active='true']::after {
+  transform: scaleX(1);
+}
+
+/* Inline glossary term button */
+.term-tip-trigger {
+  display: inline;
+  padding: 0 1px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px dashed rgba(94, 164, 184, 0.68);
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  cursor: help;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.term-tip-trigger:hover,
+.term-tip-trigger[data-open='true'] {
+  color: var(--accent-hover);
+  border-bottom-color: var(--accent-hover);
+}
+
+/* Thin subtle dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a2a2a transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #3d3d3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp-btn,
+  .ink-btn,
+  .ink-tab-btn,
+  .ink-tab-btn::after {
+    transition: none !important;
+  }
+}
