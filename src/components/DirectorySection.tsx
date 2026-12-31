@@ -230,11 +230,17 @@ export function DirectorySection({locale}: DirectorySectionProps) {
                             </h3>
                             <Stamp
                               seed={lang.stampSeed}
-                              variant={isLive ? 'solid' : 'muted'}
+                              variant={
+                                lang.statusBadge
+                                  ? 'subtle'
+                                  : isLive
+                                    ? 'solid'
+                                    : 'muted'
+                              }
                               locale={locale}
                               className={isLive ? 'lang-row-live-stamp' : ''}
                             >
-                              {STATUS_LABELS[lang.status][locale]}
+                              {(lang.statusBadge ?? STATUS_LABELS[lang.status])[locale]}
                             </Stamp>
                           </div>
 
