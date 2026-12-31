@@ -4,6 +4,7 @@ import {getUiCopy} from './data/content';
 import {SvgFilters} from './components/SvgFilters';
 import {Header} from './components/Header';
 import {HeroSection} from './components/HeroSection';
+import {ProgrammingBasicsSection} from './components/ProgrammingBasicsSection';
 import {PathfinderSection} from './components/PathfinderSection';
 import {DirectorySection} from './components/DirectorySection';
 import {StandardsSection} from './components/StandardsSection';
@@ -66,6 +67,7 @@ export default function App() {
 
       <main>
         <HeroSection locale={locale} activePath={activePathId} />
+        <ProgrammingBasicsSection locale={locale} />
         <PathfinderSection
           locale={locale}
           activePathId={activePathId}
