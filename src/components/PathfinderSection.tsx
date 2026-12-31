@@ -125,10 +125,16 @@ export function PathfinderSection({
                   <div className="md:col-span-3 flex items-center md:justify-end gap-4">
                     <Stamp
                       seed={lang.stampSeed}
-                      variant={isLive ? 'solid' : 'muted'}
+                      variant={
+                        lang.statusBadge
+                          ? 'subtle'
+                          : isLive
+                            ? 'solid'
+                            : 'muted'
+                      }
                       locale={locale}
                     >
-                      {STATUS_LABELS[lang.status][locale]}
+                      {(lang.statusBadge ?? STATUS_LABELS[lang.status])[locale]}
                     </Stamp>
 
                     {isLive && lang.url ? (
