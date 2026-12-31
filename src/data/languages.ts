@@ -66,31 +66,31 @@ export interface LearningPath {
 
 /**
  * Single source of truth for all LOL standalone language guides.
- * Order: JS & TS, Go (fully live), Blood (beta live), then planned guides.
+ * Order: JavaScript, TypeScript, Go (fully live), Blood (beta live), then planned guides.
  */
 export const LANGUAGES: LanguageEntry[] = [
   {
-    id: 'js-ts',
+    id: 'javascript',
     accentColor: '#d1bc8c',
     stampInkColor: '#0a0a0a',
     status: 'LIVE',
     category: 'WEB',
     url: 'https://lol-js.vercel.app',
-    mirrorUrl: 'https://github.com/learn-out-loud/js',
+    mirrorUrl: 'https://github.com/learn-out-loud/javascript',
     stampSeed: 3,
     indexCode: '01',
-    latinName: 'JavaScript & TypeScript',
+    latinName: 'JavaScript',
     name: {
-      fa: 'JavaScript & TypeScript',
-      en: 'JavaScript & TypeScript',
+      fa: 'JavaScript',
+      en: 'JavaScript',
     },
     description: {
-      fa: 'جون دادن به صفحه وب و ساخت برنامه‌های تایپ‌دار؛ از اولین کلیک تا اپ کامل.',
-      en: 'browser interactivity and typed apps, from first click event to full frontend.',
+      fa: 'زبان اصلی وب برای ساخت تعامل، انیمیشن و پویایی در مرورگر از صفر تا صد.',
+      en: 'core language of the web for browser interactivity, DOM manipulation, and dynamic apps.',
     },
     difficulty: {
-      fa: 'مقدماتی تا متوسط',
-      en: 'beginner–mid',
+      fa: 'مقدماتی',
+      en: 'beginner',
     },
     browserRunnable: {
       fa: 'اجرا مستقیم تو مرورگر',
@@ -103,21 +103,47 @@ export const LANGUAGES: LanguageEntry[] = [
         en: 'interactive browser tool with zero install',
       },
       mainUse: {
-        fa: 'وب‌اپ‌ها، ابزارهای مرورگر و سرورهای سبک',
-        en: 'web apps, browser tools, lightweight APIs',
+        fa: 'وب‌اپ‌ها، تعاملات مرورگر و اسکریپت‌های کلاینت',
+        en: 'web apps, browser interactions, client scripts',
       },
       learningCurve: {
-        fa: 'شروعش راحته؛ جلوتر که بری عمیق‌تر میشه',
-        en: 'easy start, deeper async & types',
+        fa: 'شروعش راحته؛ جلوتر که بری با رویدادها آشنا میشی',
+        en: 'easy start, event-driven async flow',
       },
       runsWhere: {
-        fa: 'مرورگر و محیط‌هایی مثل Node',
+        fa: 'مرورگر و سرور',
         en: 'browser + server runtimes',
       },
       mentalModel: {
-        fa: 'واکنش به کلیک و اتفاقات و کار با داده غیرهم‌زمان',
-        en: 'events, functions & async flow',
+        fa: 'واکنش به کلیک، رویدادها و پردازش رویدادمحور',
+        en: 'events, callbacks & asynchronous execution',
       },
+    },
+  },
+  {
+    id: 'typescript',
+    accentColor: '#3178c6',
+    stampInkColor: '#0a0a0a',
+    status: 'PLANNED',
+    category: 'WEB',
+    stampSeed: 4,
+    indexCode: '02',
+    latinName: 'TypeScript',
+    name: {
+      fa: 'TypeScript',
+      en: 'TypeScript',
+    },
+    description: {
+      fa: 'جاوااسکریپت با سیستم نوع‌داده‌ای ایستا برای ساخت برنامه‌های بزرگ و بدون خطای پنهان.',
+      en: 'JavaScript with static type definitions for scaling robust codebases safely.',
+    },
+    difficulty: {
+      fa: 'متوسط',
+      en: 'intermediate',
+    },
+    browserRunnable: {
+      fa: 'به زودی با تمرین‌گاه تایپ',
+      en: 'planned typed lab',
     },
   },
   {
@@ -128,7 +154,7 @@ export const LANGUAGES: LanguageEntry[] = [
     category: 'CORE',
     url: 'https://go-lol.vercel.app',
     stampSeed: 2,
-    indexCode: '02',
+    indexCode: '03',
     latinName: 'Go',
     name: {
       fa: 'Go',
@@ -183,7 +209,7 @@ export const LANGUAGES: LanguageEntry[] = [
     url: 'https://lol-blood.vercel.app',
     mirrorUrl: 'https://github.com/learn-out-loud/blood',
     stampSeed: 1,
-    indexCode: '03',
+    indexCode: '04',
     latinName: 'Blood',
     name: {
       fa: 'Blood',
@@ -232,7 +258,7 @@ export const LANGUAGES: LanguageEntry[] = [
     status: 'PLANNED',
     category: 'CORE',
     stampSeed: 4,
-    indexCode: '04',
+    indexCode: '05',
     latinName: 'Python',
     name: {
       fa: 'Python',
@@ -281,7 +307,7 @@ export const LANGUAGES: LanguageEntry[] = [
     status: 'PLANNED',
     category: 'DATA',
     stampSeed: 5,
-    indexCode: '05',
+    indexCode: '06',
     latinName: 'SQL',
     name: {
       fa: 'SQL',
@@ -330,7 +356,7 @@ export const LANGUAGES: LanguageEntry[] = [
     status: 'PLANNED',
     category: 'SYSTEMS',
     stampSeed: 3,
-    indexCode: '06',
+    indexCode: '07',
     latinName: 'Rust',
     name: {
       fa: 'Rust',
@@ -356,7 +382,7 @@ export const LANGUAGES: LanguageEntry[] = [
     status: 'PLANNED',
     category: 'SYSTEMS',
     stampSeed: 4,
-    indexCode: '07',
+    indexCode: '08',
     latinName: 'C++',
     name: {
       fa: 'C++',
@@ -391,10 +417,17 @@ export const LEARNING_PATHS: LearningPath[] = [
     accentHint: '#c97a5b',
     steps: [
       {
-        languageId: 'js-ts',
+        languageId: 'javascript',
         note: {
-          fa: 'ساخت تعامل، مدیریت حالت و برنامه‌های تایپ‌دار با جاوااسکریپت و تایپ‌اسکریپت.',
-          en: 'build interactivity and typed apps with JavaScript & TypeScript.',
+          fa: 'ساخت تعامل، رویدادها و پویایی در مرورگر با جاوااسکریپت.',
+          en: 'build browser interactivity and DOM scripts with JavaScript.',
+        },
+      },
+      {
+        languageId: 'typescript',
+        note: {
+          fa: 'اضافه کردن سیستم نوع‌داده‌ای ایستا و ساخت برنامه‌های مقیاس‌پذیر با تایپ‌اسکریپت.',
+          en: 'scale robust applications with static types using TypeScript.',
         },
       },
       {
@@ -524,7 +557,7 @@ export const LEARNING_PATHS: LearningPath[] = [
         },
       },
       {
-        languageId: 'js-ts',
+        languageId: 'javascript',
         note: {
           fa: 'می‌بینی چطور می‌تونی مستقیم تو مرورگر کدهای تعاملی و زیبا بسازی.',
           en: 'see how quickly you can build interactive experiences right in your browser.',
@@ -547,10 +580,11 @@ export const LANGUAGE_BY_ID: Record<string, LanguageEntry> = Object.fromEntries(
 
 export const COMPARED_LANGUAGES: LanguageEntry[] = [
   'python',
-  'js-ts',
+  'javascript',
   'sql',
   'go',
   'blood',
 ]
   .map((id) => LANGUAGE_BY_ID[id])
   .filter((item): item is LanguageEntry => Boolean(item && item.compare));
+
