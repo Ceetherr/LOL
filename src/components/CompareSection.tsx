@@ -79,10 +79,14 @@ export function CompareSection({locale}: CompareSectionProps) {
                       </div>
                       <span
                         className={`block mt-1 ps-[18px] text-[11px] ${
-                          isLive ? 'text-[#eae6df]' : 'text-[#686868]'
+                          lang.statusBadge
+                            ? 'text-[#8a8a8a]'
+                            : isLive
+                              ? 'text-[#eae6df]'
+                              : 'text-[#686868]'
                         }`}
                       >
-                        {STATUS_LABELS[lang.status][locale]}
+                        {(lang.statusBadge ?? STATUS_LABELS[lang.status])[locale]}
                       </span>
                     </td>
                     <td className="py-5 pe-6 text-[13px] text-[#f4f4f2] leading-[1.7]">
