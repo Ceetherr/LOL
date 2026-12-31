@@ -1,0 +1,309 @@
+@import "@fontsource/anton/400.css";
+@import "@fontsource/lalezar/400.css";
+@import "@fontsource/vazirmatn/400.css";
+@import "@fontsource/vazirmatn/500.css";
+@import "@fontsource/vazirmatn/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/700.css";
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ink-bg: #0a0a0a;
+  --ink-faint: #141414;
+  --ink-hover: #1b1b1b;
+  --ink-hairline: #262626;
+  --ink-baseline: #303030;
+  --ink-text: #ffffff;
+  --ink-secondary: #8a8a8a;
+  --ink-tertiary: #686868;
+  --ink-accent: #d1bc8c;
+  --ink-accent-hover: #e0ce9f;
+  --ink-error: #dc1f3a;
+
+  /* Printed-ink syntax palette */
+  --syn-kw: #d1bc8c;
+  --syn-id: #ffffff;
+  --syn-builtin: #a8a195;
+  --syn-lit: #e8dec5;
+  --syn-comment: #686868;
+  --syn-err: #dc1f3a;
+
+  --font-display-en: "Anton", sans-serif;
+  --font-display-fa: "Lalezar", sans-serif;
+  --font-body-fa: "Vazirmatn", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ink-bg);
+  color: var(--ink-text);
+  overflow-x: hidden;
+  min-height: 100%;
+}
+
+html[lang="fa"] body {
+  font-family: var(--font-body-fa);
+  line-height: 1.75;
+}
+
+html[lang="en"] body {
+  font-family: var(--font-mono);
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+}
+
+.font-display-en {
+  font-family: var(--font-display-en);
+  letter-spacing: 0.02em;
+}
+
+.font-display-fa {
+  font-family: var(--font-display-fa);
+  letter-spacing: 0;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  direction: ltr;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fixed subtle SVG fractal-noise grain overlay (~4% opacity) */
+.ink-grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: none;
+  opacity: 0.042;
+  background-repeat: repeat;
+}
+
+/* Rubber-stamp highlight (Signature 1) */
+.ink-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.08em 0.48em;
+  color: #0a0a0a;
+  font-weight: 700;
+  line-height: 1.25;
+  z-index: 0;
+  white-space: nowrap;
+  isolation: isolate;
+}
+
+.ink-stamp::before {
+  content: "";
+  position: absolute;
+  inset: -1px -2px;
+  background-color: var(--stamp-color, #d1bc8c);
+  z-index: -1;
+  transform: rotate(var(--stamp-rot, -0.7deg));
+}
+
+.ink-stamp-seed-1::before { filter: url(#ink-stamp-1); }
+.ink-stamp-seed-2::before { filter: url(#ink-stamp-2); }
+.ink-stamp-seed-3::before { filter: url(#ink-stamp-3); }
+.ink-stamp-seed-4::before { filter: url(#ink-stamp-4); }
+.ink-stamp-seed-5::before { filter: url(#ink-stamp-5); }
+
+.ink-stamp-error::before {
+  background-color: #dc1f3a;
+}
+
+.ink-stamp-error {
+  color: #ffffff;
+}
+
+.ink-stamp-muted::before {
+  background-color: #262626;
+}
+
+.ink-stamp-muted {
+  color: #d1bc8c;
+}
+
+/* Hand-inked rough underline for InkTabs */
+.ink-tab-underline {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: #d1bc8c;
+  filter: url(#ink-underline-rough);
+  transform-origin: left center;
+  animation: ink-stroke-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+html[dir="rtl"] .ink-tab-underline {
+  transform-origin: right center;
+}
+
+@keyframes ink-stroke-in {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 1.5px solid #d1bc8c;
+  outline-offset: 2px;
+}
+
+/* Editorial scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d1bc8c;
+}
+
+/* Code editor overlay alignment */
+.code-editor-layer {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 2;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  white-space: pre;
+  word-wrap: normal;
+  direction: ltr;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ink-tab-underline {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Halftone animation subtle float */
+.ink-fade-in {
+  animation: inkFade 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes inkFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Container utility */
+.ink-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(16px, 4vw, 48px);
+  padding-right: clamp(16px, 4vw, 48px);
+}
+
+/* Soft subtle matte ink wash behind hero */
+.ink-hero-wash {
+  position: relative;
+  isolation: isolate;
+}
+
+.ink-hero-wash::before {
+  content: "";
+  position: absolute;
+  inset: -12px -16px;
+  background: radial-gradient(ellipse 60% 55% at 72% 45%, rgba(209, 188, 140, 0.06), transparent 72%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Segmented printed-ink progress meter textures & micro-animations */
+.ink-progress-fill {
+  background-color: #d1bc8c;
+  background-image: repeating-linear-gradient(
+    -52deg,
+    transparent 0px,
+    transparent 5px,
+    rgba(10, 10, 10, 0.16) 5px,
+    rgba(10, 10, 10, 0.16) 6.5px
+  );
+}
+
+.ink-progress-fill-done {
+  background-color: #e0ce9f;
+  background-image: repeating-linear-gradient(
+    -52deg,
+    transparent 0px,
+    transparent 6px,
+    rgba(10, 10, 10, 0.1) 6px,
+    rgba(10, 10, 10, 0.1) 7px
+  );
+}
+
+@keyframes inkCheckPop {
+  0% {
+    transform: scale(0.72);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.ink-check-pop {
+  animation: inkCheckPop 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes inkEdgeGlow {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.ink-edge-flash {
+  animation: inkEdgeGlow 650ms ease-out forwards;
+}
+
