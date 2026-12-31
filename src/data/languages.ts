@@ -79,7 +79,7 @@ export const LANGUAGES: LanguageEntry[] = [
       en: 'BETA',
     },
     category: 'SYSTEMS',
-    url: 'https://blood-lol.vercel.app',
+    url: 'https://lol-blood.vercel.app',
     mirrorUrl: 'https://github.com/learn-out-loud/blood',
     stampSeed: 1,
     indexCode: '01',
