@@ -66,121 +66,19 @@ export interface LearningPath {
 
 /**
  * Single source of truth for all LOL standalone language guides.
- * To add a new language later, append one object here.
+ * Order: JS & TS, Go (fully live), Blood (beta live), then planned guides.
  */
 export const LANGUAGES: LanguageEntry[] = [
-  {
-    id: 'blood',
-    accentColor: '#dc1f3a',
-    stampInkColor: '#f4f4f2',
-    status: 'LIVE',
-    statusBadge: {
-      fa: 'نسخه آزمایشی',
-      en: 'BETA',
-    },
-    category: 'SYSTEMS',
-    url: 'https://lol-blood.vercel.app',
-    mirrorUrl: 'https://github.com/learn-out-loud/blood',
-    stampSeed: 1,
-    indexCode: '01',
-    latinName: 'Blood',
-    name: {
-      fa: 'Blood',
-      en: 'Blood',
-    },
-    description: {
-      fa: 'راهنمای برنامه‌نویسی سیستمی و ایمنی حافظه با مدل‌های ذهنی شفاف و سرراست.',
-      en: 'systems & explicit capability safety guide built on clear mental models.',
-    },
-    difficulty: {
-      fa: 'متوسط تا پیشرفته',
-      en: 'intermediate–deep',
-    },
-    browserRunnable: {
-      fa: 'اجرا تو مرورگر + راهنمای آفلاین',
-      en: 'runs in browser + offline',
-    },
-    compare: {
-      featured: true,
-      firstResult: {
-        fa: 'یه ابزار خط فرمان ایمن با رفتار قابل کنترل',
-        en: 'safe CLI tool with explicit effects',
-      },
-      mainUse: {
-        fa: 'کارهای سیستمی، ایمنی صریح، فهمیدن کار کامپایلر',
-        en: 'systems, explicit safety, compiler mental models',
-      },
-      learningCurve: {
-        fa: 'تند، ولی شفاف و بدون ابهام',
-        en: 'steep, clear, zero magic',
-      },
-      runsWhere: {
-        fa: 'بومی (LLVM) و تمرین‌گاه مرورگر',
-        en: 'native (LLVM) + browser lab',
-      },
-      mentalModel: {
-        fa: 'هر دسترسی و خطا رو واضح تو نوع‌ها مشخص می‌کنی',
-        en: 'every effect & capability is explicit',
-      },
-    },
-  },
-  {
-    id: 'html-css',
-    accentColor: '#c97a5b',
-    stampInkColor: '#0a0a0a',
-    status: 'PLANNED',
-    category: 'WEB',
-    stampSeed: 2,
-    indexCode: '02',
-    latinName: 'HTML & CSS',
-    name: {
-      fa: 'HTML & CSS',
-      en: 'HTML & CSS',
-    },
-    description: {
-      fa: 'ساختار و چیدمان وب برای ساختن صفحه‌های خوانا، واکنش‌گرا و راست‌به‌چپ.',
-      en: 'document structure and layout for readable, responsive, RTL-native web pages.',
-    },
-    difficulty: {
-      fa: 'شروع از صفر',
-      en: 'zero prerequisite',
-    },
-    browserRunnable: {
-      fa: 'اجرا مستقیم تو مرورگر',
-      en: 'runs in browser',
-    },
-    compare: {
-      featured: true,
-      firstResult: {
-        fa: 'اولین صفحه شخصی راست‌به‌چپت تو یه نشست',
-        en: 'a working personal page in one session',
-      },
-      mainUse: {
-        fa: 'ساختار صفحه، فونت و چیدمان واکنش‌گرا',
-        en: 'structure, typography, layout, responsive UI',
-      },
-      learningCurve: {
-        fa: 'نرم و راحت؛ نتیجه‌ش رو همون لحظه می‌بینی',
-        en: 'gentle, instant visual feedback',
-      },
-      runsWhere: {
-        fa: 'مستقیم تو هر مرورگری',
-        en: 'every browser natively',
-      },
-      mentalModel: {
-        fa: 'توصیف ساختار محتوا و چیدن جعبه‌ها کنار هم',
-        en: 'declarative tree & box layout',
-      },
-    },
-  },
   {
     id: 'js-ts',
     accentColor: '#d1bc8c',
     stampInkColor: '#0a0a0a',
-    status: 'PLANNED',
+    status: 'LIVE',
     category: 'WEB',
+    url: 'https://lol-js.vercel.app',
+    mirrorUrl: 'https://github.com/learn-out-loud/js',
     stampSeed: 3,
-    indexCode: '03',
+    indexCode: '01',
     latinName: 'JavaScript & TypeScript',
     name: {
       fa: 'JavaScript & TypeScript',
@@ -219,6 +117,111 @@ export const LANGUAGES: LanguageEntry[] = [
       mentalModel: {
         fa: 'واکنش به کلیک و اتفاقات و کار با داده غیرهم‌زمان',
         en: 'events, functions & async flow',
+      },
+    },
+  },
+  {
+    id: 'go',
+    accentColor: '#6e9094',
+    stampInkColor: '#0a0a0a',
+    status: 'LIVE',
+    category: 'CORE',
+    url: 'https://go-lol.vercel.app',
+    stampSeed: 2,
+    indexCode: '02',
+    latinName: 'Go',
+    name: {
+      fa: 'Go',
+      en: 'Go',
+    },
+    description: {
+      fa: 'یه زبان ساده و سرراست برای سرویس‌های شبکه، ابزارهای خط فرمان و کار همزمان.',
+      en: 'small, explicit language for network services, CLI tooling, and simple concurrency.',
+    },
+    difficulty: {
+      fa: 'مقدماتی تا متوسط',
+      en: 'beginner–mid',
+    },
+    browserRunnable: {
+      fa: 'اجرا تو مرورگر + راهنمای آفلاین',
+      en: 'runs in browser + offline',
+    },
+    compare: {
+      featured: true,
+      firstResult: {
+        fa: 'یه ابزار خط فرمان یا سرویس وب سریع تو یک فایل اجرایی',
+        en: 'a fast CLI tool or small web service in one binary',
+      },
+      mainUse: {
+        fa: 'سرویس‌های شبکه، ابزارهای CLI، کار همزمان و بک‌اند',
+        en: 'network services, CLI tools, concurrency, backends',
+      },
+      learningCurve: {
+        fa: 'ساده و سرراست؛ دستورهای کم و خوانا',
+        en: 'clean & direct; small keyword set',
+      },
+      runsWhere: {
+        fa: 'فایل اجرایی بومی + تمرین‌گاه مرورگر',
+        en: 'native binary + browser lab',
+      },
+      mentalModel: {
+        fa: 'کد صریح، خطاهای واضح و همزمانی با گوروتین و کانال',
+        en: 'explicit errors & goroutines over channels',
+      },
+    },
+  },
+  {
+    id: 'blood',
+    accentColor: '#dc1f3a',
+    stampInkColor: '#f4f4f2',
+    status: 'LIVE',
+    statusBadge: {
+      fa: 'نسخه آزمایشی',
+      en: 'BETA',
+    },
+    category: 'SYSTEMS',
+    url: 'https://lol-blood.vercel.app',
+    mirrorUrl: 'https://github.com/learn-out-loud/blood',
+    stampSeed: 1,
+    indexCode: '03',
+    latinName: 'Blood',
+    name: {
+      fa: 'Blood',
+      en: 'Blood',
+    },
+    description: {
+      fa: 'راهنمای برنامه‌نویسی سیستمی و ایمنی حافظه با مدل‌های ذهنی شفاف و سرراست.',
+      en: 'systems & explicit capability safety guide built on clear mental models.',
+    },
+    difficulty: {
+      fa: 'متوسط تا پیشرفته',
+      en: 'intermediate–deep',
+    },
+    browserRunnable: {
+      fa: 'اجرا تو مرورگر + راهنمای آفلاین',
+      en: 'runs in browser + offline',
+    },
+    compare: {
+      featured: true,
+      firstResult: {
+        fa: 'یه ابزار خط فرمان ایمن با رفتار قابل کنترل',
+        en: 'safe CLI tool with explicit effects',
+      },
+      mainUse: {
+        fa: 'کارهای سیستمی، ایمنی صریح، فهمیدن کار کامپایلر',
+        en: 'systems, explicit safety, compiler mental models',
+      },
+      learningCurve: {
+        fa: 'تند، ولی شفاف و بدون ابهام',
+        en: 'steep, clear, zero magic',
+      },
+      runsWhere: {
+        fa: 'بومی (LLVM) و تمرین‌گاه مرورگر',
+        en: 'native (LLVM) + browser lab',
+      },
+      mentalModel: {
+        fa: 'هر دسترسی و خطا رو واضح تو نوع‌ها مشخص می‌کنی',
+        en: 'every effect & capability is explicit',
       },
     },
   },
@@ -321,63 +324,13 @@ export const LANGUAGES: LanguageEntry[] = [
     },
   },
   {
-    id: 'go',
-    accentColor: '#6e9094',
-    stampInkColor: '#0a0a0a',
-    status: 'LIVE',
-    category: 'CORE',
-    url: 'https://go-lol.vercel.app',
-    stampSeed: 2,
-    indexCode: '06',
-    latinName: 'Go',
-    name: {
-      fa: 'Go',
-      en: 'Go',
-    },
-    description: {
-      fa: 'یه زبان ساده و سرراست برای سرویس‌های شبکه، ابزارهای خط فرمان و کار همزمان.',
-      en: 'small, explicit language for network services, CLI tooling, and simple concurrency.',
-    },
-    difficulty: {
-      fa: 'مقدماتی تا متوسط',
-      en: 'beginner–mid',
-    },
-    browserRunnable: {
-      fa: 'اجرا تو مرورگر + راهنمای آفلاین',
-      en: 'runs in browser + offline',
-    },
-    compare: {
-      featured: true,
-      firstResult: {
-        fa: 'یه ابزار خط فرمان یا سرویس وب سریع تو یک فایل اجرایی',
-        en: 'a fast CLI tool or small web service in one binary',
-      },
-      mainUse: {
-        fa: 'سرویس‌های شبکه، ابزارهای CLI، کار همزمان و بک‌اند',
-        en: 'network services, CLI tools, concurrency, backends',
-      },
-      learningCurve: {
-        fa: 'ساده و سرراست؛ دستورهای کم و خوانا',
-        en: 'clean & direct; small keyword set',
-      },
-      runsWhere: {
-        fa: 'فایل اجرایی بومی + تمرین‌گاه مرورگر',
-        en: 'native binary + browser lab',
-      },
-      mentalModel: {
-        fa: 'کد صریح، خطاهای واضح و همزمانی با گوروتین و کانال',
-        en: 'explicit errors & goroutines over channels',
-      },
-    },
-  },
-  {
     id: 'rust',
     accentColor: '#a47963',
     stampInkColor: '#0a0a0a',
     status: 'PLANNED',
     category: 'SYSTEMS',
     stampSeed: 3,
-    indexCode: '07',
+    indexCode: '06',
     latinName: 'Rust',
     name: {
       fa: 'Rust',
@@ -403,7 +356,7 @@ export const LANGUAGES: LanguageEntry[] = [
     status: 'PLANNED',
     category: 'SYSTEMS',
     stampSeed: 4,
-    indexCode: '08',
+    indexCode: '07',
     latinName: 'C++',
     name: {
       fa: 'C++',
@@ -438,17 +391,10 @@ export const LEARNING_PATHS: LearningPath[] = [
     accentHint: '#c97a5b',
     steps: [
       {
-        languageId: 'html-css',
-        note: {
-          fa: 'اول پایه متن، تیترها، فرم‌ها و چیدمان راست‌به‌چپ صفحه رو یاد می‌گیری.',
-          en: 'structure headings, layouts, and clean responsive typography first.',
-        },
-      },
-      {
         languageId: 'js-ts',
         note: {
-          fa: 'بعدش کلیک، تعامل، گرفتن داده و تایپ‌گذاری مطمئن رو اضافه می‌کنی.',
-          en: 'wire clicks, state, data fetching, and static types for reliability.',
+          fa: 'ساخت تعامل، مدیریت حالت و برنامه‌های تایپ‌دار با جاوااسکریپت و تایپ‌اسکریپت.',
+          en: 'build interactivity and typed apps with JavaScript & TypeScript.',
         },
       },
       {
@@ -480,17 +426,17 @@ export const LEARNING_PATHS: LearningPath[] = [
         },
       },
       {
-        languageId: 'sql',
-        note: {
-          fa: 'نگه داشتن مرتب داده‌های اپ و اسکریپت‌هات بدون کلنجار رفتن با فایل‌های به‌هم‌ریخته.',
-          en: 'keep app records tidy without juggling messy flat files.',
-        },
-      },
-      {
         languageId: 'go',
         note: {
           fa: 'وقتی خواستی ابزارت رو به‌صورت یه فایل اجرایی سریع و مستقل پخش کنی.',
           en: 'move here when you want fast single-binary tools and small APIs.',
+        },
+      },
+      {
+        languageId: 'sql',
+        note: {
+          fa: 'نگه داشتن مرتب داده‌های اپ و اسکریپت‌هات بدون کلنجار رفتن با فایل‌های به‌هم‌ریخته.',
+          en: 'keep app records tidy without juggling messy flat files.',
         },
       },
     ],
@@ -578,17 +524,17 @@ export const LEARNING_PATHS: LearningPath[] = [
         },
       },
       {
-        languageId: 'html-css',
+        languageId: 'js-ts',
         note: {
-          fa: 'می‌بینی چطور چند خط متن خیلی سریع تبدیل میشه به یه صفحه واقعی.',
-          en: 'experience immediate visual results right inside your browser.',
+          fa: 'می‌بینی چطور می‌تونی مستقیم تو مرورگر کدهای تعاملی و زیبا بسازی.',
+          en: 'see how quickly you can build interactive experiences right in your browser.',
         },
       },
       {
         languageId: 'blood',
         note: {
-          fa: 'اگه کنجکاوی بدونی پشت صحنه چه خبره، راهنمای آماده Blood منتظرته.',
-          en: 'curious how things work under the hood? Blood is live to explore today.',
+          fa: 'اگه کنجکاوی بدونی پشت صحنه چه خبره، راهنمای نسخه آزمایشی Blood منتظرته.',
+          en: 'curious how things work under the hood? Blood beta is live to explore today.',
         },
       },
     ],
@@ -602,7 +548,6 @@ export const LANGUAGE_BY_ID: Record<string, LanguageEntry> = Object.fromEntries(
 export const COMPARED_LANGUAGES: LanguageEntry[] = [
   'python',
   'js-ts',
-  'html-css',
   'sql',
   'go',
   'blood',
