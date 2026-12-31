@@ -26,6 +26,12 @@ export function Header({locale, onToggleLocale}: HeaderProps) {
             className="flex items-center gap-4 sm:gap-6 text-[12px] sm:text-[13px] text-[#8a8a8a]"
           >
             <a
+              href="#start-here"
+              className="whitespace-nowrap shrink-0 py-1 hover:text-[#eae6df] transition-colors underline-offset-4 hover:underline"
+            >
+              {copy.nav.startHere}
+            </a>
+            <a
               href="#languages"
               className="whitespace-nowrap shrink-0 py-1 hover:text-[#eae6df] transition-colors underline-offset-4 hover:underline"
             >
