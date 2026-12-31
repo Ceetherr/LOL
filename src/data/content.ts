@@ -156,6 +156,7 @@ export const UI_COPY = {
     siteDescription:
       'یه فهرست و نقشه راه رایگان، بی‌تبلیغ و دوزبانه (فارسی و انگلیسی) تا زبان‌های برنامه‌نویسی رو یکی‌یکی و بی‌دردسر یاد بگیری.',
     nav: {
+      startHere: 'شروع از صفر',
       languages: 'زبان‌ها',
       paths: 'مسیرها',
       about: 'روش کار',
@@ -236,6 +237,7 @@ export const UI_COPY = {
     siteDescription:
       'A free, ad-free, bilingual (Persian & English) directory and learning roadmap for programming languages.',
     nav: {
+      startHere: 'start here',
       languages: 'languages',
       paths: 'paths',
       about: 'about',
