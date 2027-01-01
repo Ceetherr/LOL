@@ -57,9 +57,9 @@ export function LessonZeroPanel({
       titleEn: 'compiler catches mistakes early',
       titleFa: 'کامپایلر قبل از اجرا خطا را می‌گیرد',
       descEn:
-        'before running anything, the Blood compiler checks types, missing enum cases (E0204), and undeclared file/network access (E0101).',
+        'before running anything, the Blood compiler checks types, missing enum cases (match_exhaustive), and undeclared service access (service_wiring).',
       descFa:
-        'قبل از اینکه برنامه اصلاً اجرا شود، کامپایلر نوع داده‌ها، حالت‌های جاافتاده در `match` (خطای `E0204`) و مجوزهای فراموش‌شده (خطای `E0101`) را پیدا می‌کند.',
+        'قبل از اینکه برنامه اصلاً اجرا شه، کامپایلر نوع داده‌ها، حالت‌های جاافتاده توی `match` و سرویس‌های اعلام‌نشده (`service_wiring`) رو پیدا می‌کنه.',
       sample: 'blood check -> 0 errors (types, needs, match ok)',
     },
     {
@@ -246,30 +246,30 @@ export function LessonZeroPanel({
         </div>
       </section>
 
-      {/* Explainer 3: println vs return */}
+      {/* Explainer 3: write_out vs return */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-6 border-t border-[#1c1c1c]">
         <div className="lg:col-span-4 space-y-2.5">
           <p className="text-[11px] uppercase tracking-[0.05em] text-[#dc1f3a]">
-            {isFa ? '۰۳ · چاپ کردن یا برگرداندن' : '03 · println vs return'}
+            {isFa ? '۰۳ · چاپ کردن یا برگرداندن' : '03 · write_out vs return'}
           </p>
           <h3 className="text-white font-medium">
-            {isFa ? 'مهم‌ترین تفاوتی که مبتدی‌ها قاطی می‌کنند' : 'showing text vs handing back a value'}
+            {isFa ? 'مهم‌ترین تفاوتی که مبتدی‌ها قاطی می‌کنن' : 'showing text vs handing back a value'}
           </h3>
           <p className="text-sm text-[#8a8a8a] leading-[1.7]">
             {isFa
-              ? '`println` فقط روی صفحه نمایش می‌دهد. `return` جواب را می‌دهد دست خطی که تابع را صدا زده تا بتواند با آن محاسبه یا تست انجام دهد.'
-              : '`println` only displays text to a human. `return` hands a real value back to your code so another function or test can use it.'}
+              ? '`write_out` فقط متن رو روی صفحه نشون می‌ده. `return` (یا عبارت خط آخر) جواب رو برمی‌گردونه تا کدتون بتونه باهاش محاسبه یا تست انجام بده.'
+              : '`write_out` only displays text to a human. Returning a value hands data back so another function or test can use it.'}
           </p>
         </div>
 
         <div className="lg:col-span-8 space-y-5">
           <InkTabs
-            ariaLabel="println vs return"
+            ariaLabel="write_out vs return"
             activeId={fnView}
             onChange={setFnView}
             tabs={[
               { id: 'return', label: 'RETURN' },
-              { id: 'print', label: 'PRINTLN' },
+              { id: 'print', label: 'WRITE_OUT' },
             ]}
           />
 
@@ -277,14 +277,14 @@ export function LessonZeroPanel({
             <pre dir="ltr" className="font-mono text-[12.5px] leading-[1.8] bg-[#0a0a0a] rounded-[2px] p-3.5 overflow-x-auto blood-ltr">
               {fnView === 'return' ? (
                 <>
-                  <span className="tok-keyword">fn</span> <span className="tok-fn">double</span>
+                  <span className="tok-keyword">pub fn</span> <span className="tok-fn">double</span>
                   <span className="tok-operator">(n: </span>
-                  <span className="tok-type">i64</span>
+                  <span className="tok-type">u64</span>
                   <span className="tok-operator">) -&gt; </span>
-                  <span className="tok-type">i64</span>
+                  <span className="tok-type">u64</span>
                   <span className="tok-operator"> {'{'}</span>
                   {'\n    '}
-                  <span className="tok-stamp">return</span> <span className="tok-plain">n * </span>
+                  <span className="tok-plain">n * </span>
                   <span className="tok-number">2</span>
                   {'\n'}
                   <span className="tok-operator">{'}'}</span>
@@ -293,28 +293,32 @@ export function LessonZeroPanel({
                   <span className="tok-operator"> = </span>
                   <span className="tok-fn">double</span>
                   <span className="tok-operator">(</span>
-                  <span className="tok-number">5</span>
+                  <span className="tok-number">21</span>
                   <span className="tok-operator">)</span>
-                  <span className="tok-comment"> // x == 10</span>
+                  <span className="tok-comment"> // x == 42</span>
                 </>
               ) : (
                 <>
-                  <span className="tok-keyword">fn</span> <span className="tok-fn">show</span>
+                  <span className="tok-keyword">pub fn</span> <span className="tok-fn">show</span>
                   <span className="tok-operator">(n: </span>
-                  <span className="tok-type">i64</span>
-                  <span className="tok-operator">) {'{'}</span>
+                  <span className="tok-type">u64</span>
+                  <span className="tok-operator">) </span>
+                  <span className="tok-effect">needs</span>
+                  <span className="tok-operator"> {'{ '}</span>
+                  <span className="tok-type">std.sys.Stdio</span>
+                  <span className="tok-operator"> {'}'} </span>
+                  <span className="tok-effect">fails</span>
+                  <span className="tok-operator"> {'{ '}</span>
+                  <span className="tok-type">std.sys.IoError</span>
+                  <span className="tok-operator"> {'} {'}</span>
                   {'\n    '}
-                  <span className="tok-stamp">println</span>
+                  <span className="tok-plain">std.sys.Stdio.</span>
+                  <span className="tok-stamp">write_out</span>
                   <span className="tok-operator">(</span>
-                  <span className="tok-string">&quot;value: $n&quot;</span>
-                  <span className="tok-operator">)</span>
+                  <span className="tok-string">&quot;$n\n&quot;</span>
+                  <span className="tok-operator">)?</span>
                   {'\n'}
                   <span className="tok-operator">{'}'}</span>
-                  {'\n'}
-                  <span className="tok-fn">show</span>
-                  <span className="tok-operator">(</span>
-                  <span className="tok-number">5</span>
-                  <span className="tok-operator">)</span>
                   <span className="tok-comment"> // only prints</span>
                 </>
               )}
@@ -329,11 +333,11 @@ export function LessonZeroPanel({
               <p className="text-[#8a8a8a] leading-[1.7] pt-1">
                 {fnView === 'return'
                   ? isFa
-                    ? 'می‌توانید نتیجه `double(5)` را توی متغیر `x` ذخیره کنید، با عدد دیگری جمع بزنید یا داخل `assert` تستش کنید.'
-                    : 'you can store `double(5)` inside `x`, pass it into another function, or assert it in a test.'
+                    ? 'می‌تونید نتیجه `double(21)` رو توی متغیر `x` ذخیره کنید، با عدد دیگه جمع بزنید یا توی `assert` تستش کنید.'
+                    : 'you can store `double(21)` inside `x`, pass it into another function, or assert it in a test.'
                   : isFa
-                    ? 'متن `value: 5` فقط روی خروجی چاپ می‌شود؛ اگر بخواهید در خط بعدی از جواب استفاده کنید، چیزی برنگردانده است.'
-                    : 'the screen shows `value: 5`, but nothing is handed back for your program to compute with next.'}
+                    ? 'متن `42` فقط توی خروجی چاپ می‌شه؛ برای خط بعدی چیزی برنگردونده.'
+                    : 'the screen shows `42`, but nothing is handed back for your program to compute with next.'}
               </p>
             </div>
           </div>

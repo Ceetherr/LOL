@@ -30,12 +30,12 @@ interface GraphEdge {
 }
 
 const NODES: GraphNode[] = [
-  { id: 'main', x: 0.14, y: 0.50, label: 'fn main()', sub: 'entry · exit 0', kind: 'entry', radius: 0.095 },
+  { id: 'main', x: 0.14, y: 0.50, label: 'fn main()', sub: 'needs Stdio · fails IoError', kind: 'entry', radius: 0.095 },
   { id: 'cfg', x: 0.44, y: 0.28, label: 'read_cfg()', sub: 'needs std.sys.Fs', kind: 'fn', radius: 0.088 },
-  { id: 'usr', x: 0.44, y: 0.72, label: 'fetch_user()', sub: 'needs std.http', kind: 'fn', radius: 0.088 },
-  { id: 'fs', x: 0.78, y: 0.22, label: 'std.sys.Fs', sub: 'live disk / MemFs', kind: 'cap', radius: 0.086 },
-  { id: 'http', x: 0.78, y: 0.54, label: 'std.http', sub: 'net / Loopback', kind: 'cap', radius: 0.086 },
-  { id: 'clock', x: 0.78, y: 0.82, label: 'std.time', sub: 'sys / FakeClock', kind: 'mock', radius: 0.072 },
+  { id: 'usr', x: 0.44, y: 0.72, label: 'fetch_user()', sub: 'needs pkg/http', kind: 'fn', radius: 0.088 },
+  { id: 'fs', x: 0.78, y: 0.22, label: 'std.sys.Fs', sub: 'disk / MemFs', kind: 'cap', radius: 0.086 },
+  { id: 'http', x: 0.78, y: 0.54, label: 'pkg/http', sub: 'live / TestServer', kind: 'cap', radius: 0.086 },
+  { id: 'clock', x: 0.78, y: 0.82, label: 'std.sys.Clock', sub: 'sys / SimClock', kind: 'mock', radius: 0.072 },
 ];
 
 const EDGES: GraphEdge[] = [

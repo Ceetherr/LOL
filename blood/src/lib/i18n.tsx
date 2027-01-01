@@ -267,7 +267,7 @@ const EN: Translations = {
     archStats: [
       { label: 'Targets', value: 'x86_64 · ARM64 · WASM' },
       { label: 'Runtime', value: 'Zero GC pauses' },
-      { label: 'Test isolation', value: 'MemFs · Loopback · Fake Clock' },
+      { label: 'Test isolation', value: 'MemFs · Clock.Fixed' },
     ],
     archCta: 'Inspect capabilities in Playground',
     spotlightTitle: 'Inspect live Blood code',
@@ -433,7 +433,7 @@ const EN: Translations = {
   cheatSheet: {
     eyebrow: 'Quick reference',
     title: 'Blood Syntax Cheat Sheet',
-    searchPlaceholder: 'Search keywords, needs, E0204, match...',
+    searchPlaceholder: 'Search keywords, needs, service_wiring, match...',
     noMatches: 'No syntax entries matched',
     resetFilters: 'Reset filters',
     insert: 'Insert',
@@ -531,7 +531,7 @@ const FA: Translations = {
     archStats: [
       { label: 'خروجی‌ها', value: 'x86_64 · ARM64 · WASM' },
       { label: 'مدیریت حافظه', value: 'بدون GC و مکث‌های ناگهانی' },
-      { label: 'ابزارهای تست آماده', value: 'MemFs · Loopback · Fake Clock' },
+      { label: 'ابزارهای تست آماده', value: 'MemFs · Clock.Fixed' },
     ],
     archCta: 'مشاهده در پلی‌گراند',
     spotlightTitle: 'Blood رو زنده ببینید',
@@ -697,7 +697,7 @@ const FA: Translations = {
   cheatSheet: {
     eyebrow: 'مرجع سریع',
     title: 'راهنمای سریع Blood',
-    searchPlaceholder: 'جست‌وجو: needs، E0204، match...',
+    searchPlaceholder: 'جست‌وجو: needs، service_wiring، match...',
     noMatches: 'نتیجه‌ای پیدا نشد برای',
     resetFilters: 'پاک کردن فیلترها',
     insert: 'اضافه کردن به کد',
@@ -754,9 +754,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => {
     try {
       const saved = localStorage.getItem(LANG_KEY);
-      return saved === 'fa' ? 'fa' : 'en';
+      return saved === 'en' ? 'en' : 'fa';
     } catch {
-      return 'en';
+      return 'fa';
     }
   });
 

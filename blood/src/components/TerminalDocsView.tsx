@@ -41,8 +41,8 @@ export function TerminalDocsView({
         'available commands:',
         '  ls                     list documentation topics',
         '  cat <topic>            open a doc page (overview, syntax, match, effects, provide, cli, errors)',
-        '  search <term>          search docs & error codes',
-        '  open <preset-id>       open example in playground (hello-blood, fs-memfs-test, diagnostics-demo)',
+        '  search <term>          search docs & diagnostics',
+        '  open <preset-id>       open example in playground (hello-blood, exhaustive-match, diagnostics-demo)',
         '  cheat                  open the syntax quick-reference drawer',
         '  clear                  clear terminal output',
       ],
@@ -183,9 +183,9 @@ export function TerminalDocsView({
           id,
           cmd: trimmed,
           lines: [
-            'blood-check(1) — incremental type, capability, and exhaustiveness checker',
-            'usage: blood check [--json] [path]',
-            'emits diagnostics with stable codes (E0101–E0602, W0104) and repair hints.',
+            'blood-check(1) — type, service wiring, and match checker',
+            'usage: blood check <path>',
+            'emits named diagnostics (unbound_name, service_wiring, old_syntax) and hints.',
           ],
           tone: 'accent',
         },
@@ -401,8 +401,8 @@ export function TerminalDocsView({
           >
             {t.docs.terminalHintPrefix}{' '}
             <code className="text-[#d1bc8c]">ls</code>,{' '}
-            <code className="text-[#d1bc8c]">cat provide</code>,{' '}
-            <code className="text-[#d1bc8c]">search E0204</code>{' '}
+            <code className="text-[#d1bc8c]">cat services</code>,{' '}
+            <code className="text-[#d1bc8c]">search service_wiring</code>{' '}
             {t.docs.terminalHintOr}{' '}
             <code className="text-[#d1bc8c]">open diagnostics-demo</code>
           </p>

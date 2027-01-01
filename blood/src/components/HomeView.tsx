@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BLOOD_PRESETS } from '../data/presets';
 import { runBloodCode, type RunResult } from '../lib/bloodEngine';
 import { useI18n } from '../lib/i18n';
+import { BLOOD_VERSION } from '../lib/bloodMeta';
 import { BloodCodeView } from './BloodCodeView';
 import { ZeroToHeroBanner } from './ZeroToHeroBanner';
 import { BidiText } from './BidiText';
@@ -9,10 +10,10 @@ import { BloodMark, InkTabs, SectionLayout, Stamp } from './InkPrimitives';
 import { HalftoneGraph } from './HalftoneCanvas';
 import { TermTip } from './TermTip';
 
-const INSTALL_CMD = 'curl -fsSL https://blood-lang.org/install.sh | sh';
-const CHECK_CMD = 'blood check --json src/main.blood';
+const INSTALL_CMD = 'blood run hello.blood';
+const CHECK_CMD = 'blood check hello.blood';
 
-const SPOTLIGHT_IDS = ['fs-memfs-test', 'exhaustive-match', 'diagnostics-demo'] as const;
+const SPOTLIGHT_IDS = ['hello-blood', 'exhaustive-match', 'diagnostics-demo'] as const;
 
 interface HomeViewProps {
   onNavigate: (view: 'home' | 'learn' | 'playground' | 'docs' | 'examples') => void;
@@ -35,10 +36,10 @@ export function HomeView({
   const [heroTab, setHeroTab] = useState<'install' | 'check' | 'playground'>('install');
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
   const [graphMode, setGraphMode] = useState<'live' | 'test'>('live');
-  const [spotlightId, setSpotlightId] = useState<string>('fs-memfs-test');
+  const [spotlightId, setSpotlightId] = useState<string>('hello-blood');
   const [spotlightHit, setSpotlightHit] = useState(0);
   const [spotlightResult, setSpotlightResult] = useState<RunResult | null>(() =>
-    runBloodCode(BLOOD_PRESETS.find((p) => p.id === 'fs-memfs-test')!.code, 'test')
+    runBloodCode((BLOOD_PRESETS.find((p) => p.id === 'hello-blood') || BLOOD_PRESETS[0]).code, 'run')
   );
 
   const activePreset = BLOOD_PRESETS.find((p) => p.id === spotlightId) || BLOOD_PRESETS[0];
@@ -66,8 +67,8 @@ export function HomeView({
   };
 
   const activeStampToken =
-    activePreset.id === 'fs-memfs-test'
-      ? 'provide'
+    activePreset.id === 'hello-blood'
+      ? 'write_out'
       : activePreset.id === 'exhaustive-match'
         ? 'match'
         : 'needs';
@@ -120,15 +121,20 @@ export function HomeView({
             )}
           </div>
 
-          {/* One-line notice: first words crimson, rest grey */}
+          {/* One-line version & pre-alpha notice */}
           <p className="text-[13.5px]">
             <span className="text-[#dc1f3a] font-medium">
-              {lang === 'fa' ? 'بدون I/O پنهان:' : 'no hidden I/O:'}
+              {lang === 'fa' ? 'نسخه آزمایشی:' : 'pre-alpha:'}
             </span>{' '}
             <span className="text-[#8a8a8a]">
-              {lang === 'fa'
-                ? 'کامپایلر هر دسترسی، خطا و حالت جاافتاده را قبل از اجرا بررسی می‌کند.'
-                : 'the checker verifies every capability, error union, and match branch before emit.'}
+              {lang === 'fa' ? (
+                <>
+                  زبان <bdi dir="ltr">Blood</bdi> توی مرحله <bdi dir="ltr">pre-alpha</bdi> هست؛ درس‌ها برای نسخه{' '}
+                  <bdi dir="ltr">{BLOOD_VERSION}</bdi> نوشته شدن.
+                </>
+              ) : (
+                `Blood is pre-alpha; lessons written for ${BLOOD_VERSION}.`
+              )}
             </span>
           </p>
 
@@ -210,8 +216,8 @@ export function HomeView({
               <div className="flex flex-wrap items-center justify-between gap-4 bg-[#141414] rounded-[2px] px-4 py-3.5">
                 <span className="text-[#8a8a8a] text-[13px]">
                   {lang === 'fa'
-                    ? 'ویرایشگر چندفایلی با خطایابی زنده و شبیه‌ساز MemFs.'
-                    : 'multi-file browser workspace with live diagnostics and MemFs.'}
+                    ? 'شبیه‌ساز آموزشی، نه کامپایلر واقعی.'
+                    : 'educational simulator, not a real compiler.'}
                 </span>
                 <button
                   type="button"
@@ -461,7 +467,18 @@ export function HomeView({
 
             <div dir="ltr" className="pt-4 bg-[#141414] -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 px-5 sm:px-6 py-4 space-y-2.5 blood-ltr">
               <div className="flex flex-wrap items-center justify-between gap-3 text-[12px]">
-                <span className="text-[#8a8a8a]">$ blood {activePreset.defaultMode}</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-[#8a8a8a]">$ blood {activePreset.defaultMode} {activePreset.filename}</span>
+                  <span
+                    className={`font-mono text-[10px] uppercase tracking-[0.14em] ${
+                      activePreset.verification === 'verified' ? 'text-[#d1bc8c]' : 'text-[#8a8a8a]'
+                    }`}
+                  >
+                    {activePreset.verification === 'verified'
+                      ? `verified · ${BLOOD_VERSION}`
+                      : 'unverified'}
+                  </span>
+                </div>
                 {spotlightResult && (
                   <Stamp
                     key={`${spotlightId}-${spotlightHit}`}
@@ -470,7 +487,7 @@ export function HomeView({
                     hit
                   >
                     {spotlightResult.ok
-                      ? 'PASS'
+                      ? 'SIMULATED PASS'
                       : `${spotlightResult.diagnostics.filter((d) => d.severity === 'error').length} ERRORS`}
                   </Stamp>
                 )}

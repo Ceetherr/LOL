@@ -228,7 +228,7 @@ export function RuntimeVisualizer({
         </div>
       </div>
 
-      {/* Interactive Loopback HTTP Mock Editor */}
+      {/* Interactive TestServer Mock Editor (simulator) */}
       <div className="space-y-2">
         <h3 className="text-[11px] uppercase tracking-[0.05em] text-[#8a8a8a] flex items-center gap-1.5">
           <Globe className="w-3 h-3 text-[#dc1f3a]" />
@@ -295,13 +295,13 @@ export function RuntimeVisualizer({
         </div>
       </div>
 
-      {/* Interactive MemEnv Editor */}
+      {/* Interactive Simulator Env Editor */}
       {onSeededMemEnvChange && (
         <div className="space-y-2">
           <h3 className="text-[11px] uppercase tracking-[0.05em] text-[#8a8a8a] flex items-center gap-1.5">
             <SlidersHorizontal className="w-3 h-3 text-white" />
             <span>
-              {lang === 'fa' ? 'محیط تستی MemEnv' : 'memenv variables'} ({allEnvKeys.length})
+              {lang === 'fa' ? 'متغیرهای محیطی (شبیه‌ساز)' : 'env variables (simulator)'} ({allEnvKeys.length})
             </span>
           </h3>
 
@@ -358,7 +358,7 @@ export function RuntimeVisualizer({
               value={newEnvKey}
               onChange={(e) => setNewEnvKey(e.target.value)}
               placeholder="APP_MODE"
-              aria-label="New MemEnv key"
+              aria-label="New simulator env key"
               className="h-8 w-[42%] rounded-[2px] border-0 bg-[#141414] px-2.5 font-mono text-[11px] text-white placeholder:text-[#686868] focus:outline-none blood-ltr"
             />
             <input
@@ -366,13 +366,13 @@ export function RuntimeVisualizer({
               value={newEnvVal}
               onChange={(e) => setNewEnvVal(e.target.value)}
               placeholder="prod"
-              aria-label="New MemEnv value"
+              aria-label="New simulator env value"
               className="h-8 flex-1 rounded-[2px] border-0 bg-[#141414] px-2.5 font-mono text-[11px] text-[#d1bc8c] placeholder:text-[#686868] focus:outline-none blood-ltr"
             />
             <button
               type="button"
               onClick={addSeedEnv}
-              aria-label="Seed MemEnv variable"
+              aria-label="Seed simulator env variable"
               className="ink-fill-btn h-8 px-2.5 cursor-pointer shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />

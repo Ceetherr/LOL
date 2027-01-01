@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BLOOD_PRESETS, type BloodPreset } from '../data/presets';
 import { runBloodCode, type RunResult } from '../lib/bloodEngine';
 import { useI18n } from '../lib/i18n';
+import { BLOOD_VERSION } from '../lib/bloodMeta';
 import { BloodCodeView } from './BloodCodeView';
 import { InkTabs, SectionLayout, Stamp } from './InkPrimitives';
 
@@ -67,6 +68,16 @@ export function ExamplesView({ onOpenPreset }: ExamplesViewProps) {
                     <span dir="ltr" className="text-[#686868]">
                       {preset.filename}
                     </span>
+                    <span
+                      dir="ltr"
+                      className={`font-mono text-[10px] uppercase tracking-[0.14em] ${
+                        preset.verification === 'verified' ? 'text-[#d1bc8c]' : 'text-[#8a8a8a]'
+                      }`}
+                    >
+                      {preset.verification === 'verified'
+                        ? `verified · ${BLOOD_VERSION}`
+                        : 'unverified'}
+                    </span>
                   </div>
                   <h2 className="text-[#ffffff] font-medium">
                     {lang === 'fa' ? preset.title : preset.title.toLowerCase()}
@@ -79,6 +90,15 @@ export function ExamplesView({ onOpenPreset }: ExamplesViewProps) {
                 {/* Boxless printed code with clean flat actions */}
                 <BloodCodeView code={preset.code} showLineNumbers={false} />
 
+                <div dir="ltr" className="bg-[#0f0f0f] border-l-2 border-[#2a2a2a] px-4 py-2.5 text-[12px] blood-ltr">
+                  <div className="text-[10px] uppercase tracking-[0.16em] text-[#686868] mb-1">
+                    {preset.verification === 'verified'
+                      ? `stored output · verified ${BLOOD_VERSION}`
+                      : 'expected output · unverified'}
+                  </div>
+                  <pre className="text-[#d4d4d4] font-mono whitespace-pre-wrap">{preset.storedOutput}</pre>
+                </div>
+
                 {res && (
                   <div
                     key={hitMap[preset.id]}
@@ -88,10 +108,10 @@ export function ExamplesView({ onOpenPreset }: ExamplesViewProps) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Stamp seed={res.ok ? 2 : 3} tone={res.ok ? 'white' : 'crimson'} hit>
                         {res.ok
-                          ? `OK ${res.mode}`
-                          : `${res.diagnostics.filter((d) => d.severity === 'error').length} ERRORS`}
+                          ? `SIMULATED ${res.mode.toUpperCase()}`
+                          : `${res.diagnostics.filter((d) => d.severity === 'error').length} DIAGNOSTICS`}
                       </Stamp>
-                      <span className="text-[#686868] tabular-nums">{res.durationMs}ms</span>
+                      <span className="text-[#686868] tabular-nums">{res.durationMs}ms · simulator</span>
                     </div>
                     {res.stdout.length > 0 && (
                       <pre className="text-[#ffffff] whitespace-pre-wrap">{res.stdout.join('\n')}</pre>

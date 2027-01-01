@@ -3,13 +3,18 @@ export interface DebuggingChallenge {
   number: string;
   difficulty: 'Starter' | 'Intermediate' | 'Advanced';
   title: string;
+  titleFa: string;
   errorFocus: string;
   brief: string;
+  briefFa: string;
   checklist: string[];
+  checklistFa: string[];
   starterCode: string;
   solutionCode: string;
   hint: string;
+  hintFa: string;
   mode: 'test' | 'run' | 'check';
+  verification?: 'verified' | 'unverified';
   verify: (opts: {
     ok: boolean;
     errorCount: number;
@@ -17,452 +22,539 @@ export interface DebuggingChallenge {
     testsTotal: number;
     stdout: string[];
     code: string;
-  }) => { passed: boolean; feedback: string };
+  }) => { passed: boolean; feedback: string; feedbackFa?: string };
 }
 
 export const DEBUGGING_CHALLENGES: DebuggingChallenge[] = [
   {
-    id: 'dbg-fs-cap',
+    id: 'dbg-println',
     number: '01',
     difficulty: 'Starter',
-    title: 'Restore missing Fs capability & error path',
-    errorFocus: 'E0101 · E0312',
+    title: 'Replace println with write_out',
+    titleFa: 'جایگزینی println با write_out',
+    errorFocus: 'unbound_name',
     brief:
-      'A refactor removed the capability declaration and fallback from read_port(). Restore both so the compiler is happy and both tests pass.',
+      'Blood has no `println` function — calling it fails with `unbound_name: println`. Switch to `std.sys.Stdio.write_out("Hello, world!\\n")?`.',
+    briefFa:
+      'توی Blood تابع `println` وجود نداره و خطای `unbound_name: println` می‌ده. تبدیلش کنید به `std.sys.Stdio.write_out("Hello, world!\\n")?`.',
     checklist: [
-      'Declare needs { std.sys.Fs } on read_port',
-      'Handle FsError and ParseError safely with ?? fallback',
-      'Pass both MemFs tests with zero errors',
+      'Replace `println(...)` with `std.sys.Stdio.write_out(...)`',
+      'Keep `\\n` at the end of the text and `?` after the call',
+      'Run with zero errors and print `Hello, world!`',
     ],
-    mode: 'test',
-    starterCode: `fn read_port() -> i64 {
-    let raw = std.sys.Fs.read_text("port.txt")
-    return std.num.parse_i64(raw.trim())
-}
+    checklistFa: [
+      'عوض کردن `println(...)` با `std.sys.Stdio.write_out(...)`',
+      'نگه‌داشتن `\\n` آخر متن و `?` بعد از فراخوانی',
+      'اجرا بدون خطا با خروجی `Hello, world!`',
+    ],
+    mode: 'run',
+    verification: 'verified',
+    starterCode: `namespace t
 
-test "reads saved port" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("port.txt", "9090")?
-        assert read_port() == 9090
-    }
-}
-
-test "defaults when port file is absent" {
-    provide { std.sys.MemFs } {
-        assert read_port() == 8080
-    }
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    println("Hello, world!")
 }`,
-    solutionCode: `fn read_port() -> i64 needs { std.sys.Fs } fails { FsError, ParseError } {
-    let raw = std.sys.Fs.read_text("port.txt") ?? "8080"
-    return std.num.parse_i64(raw.trim()) ?? 8080
-}
+    solutionCode: `namespace t
 
-test "reads saved port" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("port.txt", "9090")?
-        assert read_port() == 9090
-    }
-}
-
-test "defaults when port file is absent" {
-    provide { std.sys.MemFs } {
-        assert read_port() == 8080
-    }
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
-    hint: 'Add `needs { std.sys.Fs } fails { FsError, ParseError }` to read_port(), append `?? "8080"` on read_text, and `?? 8080` on parse_i64.',
-    verify: ({ ok, errorCount, testsPassed, testsTotal }) => {
-      if (errorCount > 0) return { passed: false, feedback: `${errorCount} compiler error(s) remaining.` };
-      if (!ok || testsPassed < testsTotal || testsTotal < 2) {
-        return { passed: false, feedback: `Tests passing: ${testsPassed}/${testsTotal}. Ensure missing file returns 8080.` };
+    hint: 'Change line 4 to `std.sys.Stdio.write_out("Hello, world!\\n")?`.',
+    hintFa: 'خط ۴ رو بکنید `std.sys.Stdio.write_out("Hello, world!\\n")?`.',
+    verify: ({ ok, errorCount, stdout }) => {
+      if (errorCount > 0) {
+        return {
+          passed: false,
+          feedback: `${errorCount} error(s) remaining — replace println with std.sys.Stdio.write_out.`,
+          feedbackFa: `هنوز ${errorCount} خطا مونده — \`println\` رو با \`std.sys.Stdio.write_out\` عوض کنید.`,
+        };
       }
-      return { passed: true, feedback: 'Cleared E0101 and E0312 — both MemFs tests passed.' };
+      if (!ok || !stdout.some((l) => l.trim() === 'Hello, world!')) {
+        return {
+          passed: false,
+          feedback: 'Expected stdout to print `Hello, world!`.',
+          feedbackFa: 'انتظار می‌ره توی خروجی `Hello, world!` چاپ شه.',
+        };
+      }
+      return {
+        passed: true,
+        feedback: 'Cleared `unbound_name: println` — printed `Hello, world!`.',
+        feedbackFa: 'خطای `unbound_name: println` رفع شد و `Hello, world!` چاپ شد.',
+      };
     },
   },
   {
-    id: 'dbg-enum-refactor',
+    id: 'dbg-missing-stdio',
     number: '02',
     difficulty: 'Starter',
-    title: 'Complete an exhaustive enum refactor',
-    errorFocus: 'E0204 · W0104',
+    title: 'Restore missing needs { std.sys.Stdio }',
+    titleFa: 'برگردوندن needs { std.sys.Stdio }',
+    errorFocus: 'service_wiring',
     brief:
-      'Two new states (.Retrying and .Aborted) were added to DeployState. Update describe() to handle every variant explicitly and remove the unused mut keyword.',
+      'Calling `write_out` without declaring `needs { std.sys.Stdio }` stops compilation with ``service_wiring: this call needs `std.sys.Stdio` ``.',
+    briefFa:
+      'صدا زدن `write_out` بدون نوشتن `needs { std.sys.Stdio }` با خطای ``service_wiring: this call needs `std.sys.Stdio` `` متوقف می‌شه.',
     checklist: [
-      'Handle .Retrying => "retrying" in match',
-      'Handle .Aborted => "aborted" in match',
-      'Remove unused mut from attempts',
+      'Add `needs { std.sys.Stdio }` to `main()` before `fails`',
+      'Clear the `service_wiring` diagnostic',
+      'Print `Hello, world!` cleanly',
     ],
-    mode: 'test',
-    starterCode: `enum DeployState {
-    .Queued,
-    .Live,
-    .Retrying,
-    .Aborted
-}
+    checklistFa: [
+      'اضافه کردن `needs { std.sys.Stdio }` قبل از `fails` توی `main()`',
+      'رفع خطای `service_wiring`',
+      'چاپ درست `Hello, world!`',
+    ],
+    mode: 'run',
+    verification: 'verified',
+    starterCode: `namespace t
 
-fn describe(state: DeployState) -> str {
-    let mut attempts = 1
-    match state {
-        .Queued => "queued",
-        .Live => "live",
-    }
-}
-
-test "describes every deploy state" {
-    assert describe(.Queued) == "queued"
-    assert describe(.Live) == "live"
-    assert describe(.Retrying) == "retrying"
-    assert describe(.Aborted) == "aborted"
+pub fn main() fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
-    solutionCode: `enum DeployState {
-    .Queued,
-    .Live,
-    .Retrying,
-    .Aborted
-}
+    solutionCode: `namespace t
 
-fn describe(state: DeployState) -> str {
-    let attempts = 1
-    match state {
-        .Queued => "queued",
-        .Live => "live",
-        .Retrying => "retrying",
-        .Aborted => "aborted",
-    }
-}
-
-test "describes every deploy state" {
-    assert describe(.Queued) == "queued"
-    assert describe(.Live) == "live"
-    assert describe(.Retrying) == "retrying"
-    assert describe(.Aborted) == "aborted"
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
-    hint: 'Add `.Retrying => "retrying",` and `.Aborted => "aborted",` inside match, and change `let mut attempts` to `let attempts`.',
-    verify: ({ ok, errorCount, testsPassed, testsTotal, code }) => {
-      if (errorCount > 0) return { passed: false, feedback: `${errorCount} exhaustiveness error(s) remaining.` };
-      if (/let\s+mut\s+attempts/.test(code)) {
-        return { passed: false, feedback: 'Remove the unused `mut` keyword from `attempts` (W0104).' };
+    hint: 'Line 3: `pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {`.',
+    hintFa: 'خط ۳: `pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {`.',
+    verify: ({ ok, errorCount, stdout, code }) => {
+      if (errorCount > 0 || !code.includes('needs') || !code.includes('std.sys.Stdio')) {
+        return {
+          passed: false,
+          feedback: 'Declare `needs { std.sys.Stdio }` on `main()` to fix `service_wiring`.',
+          feedbackFa: 'برای رفع `service_wiring`، عبارت `needs { std.sys.Stdio }` رو روی `main()` بذارید.',
+        };
       }
-      if (!ok || testsPassed < testsTotal) {
-        return { passed: false, feedback: 'One or more deploy state assertions failed.' };
+      if (!ok || !stdout.length) {
+        return {
+          passed: false,
+          feedback: 'Run the program to verify output.',
+          feedbackFa: 'برنامه رو اجرا کنید تا خروجی چک شه.',
+        };
       }
-      return { passed: true, feedback: 'Clean exhaustive match with zero warnings and all assertions passing.' };
+      return {
+        passed: true,
+        feedback: 'Cleared `service_wiring` — capability declared cleanly.',
+        feedbackFa: 'خطای `service_wiring` برطرف شد و خروجی درست چاپ شد.',
+      };
     },
   },
   {
-    id: 'dbg-flaky-clock',
+    id: 'dbg-let-mut',
     number: '03',
-    difficulty: 'Intermediate',
-    title: 'Fix unprovided clock service in test',
-    errorFocus: 'E0408',
+    difficulty: 'Starter',
+    title: 'Remove rejected let mut keyword',
+    titleFa: 'حذف کلیدواژه قدیمی let mut',
+    errorFocus: 'old_syntax',
     brief:
-      'duration_since() declares its clock dependency properly, but the unit test forgets to provide std.clock.Fake. Wrap the test body and assert the exact elapsed time.',
+      'In Blood v0.0.30, local `let` variables are already mutable by default. Writing `let mut` is rejected with `old_syntax`.',
+    briefFa:
+      'توی Blood نسخه `v0.0.30`، متغیرهای `let` پیش‌فرض قابل تغییرن. نوشتن `let mut` با خطای `old_syntax` رد می‌شه.',
     checklist: [
-      'Resolve E0408 by providing std.clock.Fake',
-      'Set clock to 500 then 1250 and confirm diff == 750',
-      'Pass the test deterministically',
+      'Change `let mut score: u64 = 10` to `let score: u64 = 10`',
+      'Keep `score += 5` working',
+      'Print `Ada scored 15`',
     ],
-    mode: 'test',
-    starterCode: `fn duration_since(start: i64) -> i64 needs { std.clock } {
-    return std.clock.now_ms() - start
-}
-
-test "computes deterministic duration" {
-    std.clock.Fake.set(500)
-    let t0 = std.clock.now_ms()
-    std.clock.Fake.set(1250)
-    assert duration_since(t0) == 750
-}`,
-    solutionCode: `fn duration_since(start: i64) -> i64 needs { std.clock } {
-    return std.clock.now_ms() - start
-}
-
-test "computes deterministic duration" {
-    provide { std.clock.Fake } {
-        std.clock.Fake.set(500)
-        let t0 = std.clock.now_ms()
-        std.clock.Fake.set(1250)
-        assert duration_since(t0) == 750
-    }
-}`,
-    hint: 'Wrap the four lines inside the test with `provide { std.clock.Fake } { ... }`.',
-    verify: ({ ok, errorCount, testsPassed, testsTotal, code }) => {
-      if (errorCount > 0) return { passed: false, feedback: 'Wrap the test body in `provide { std.clock.Fake } { ... }` to fix E0408.' };
-      if (!code.includes('std.clock.Fake')) return { passed: false, feedback: 'Use std.clock.Fake inside provide.' };
-      return ok && testsPassed === testsTotal
-        ? { passed: true, feedback: 'Clock isolated cleanly — test passed deterministically.' }
-        : { passed: false, feedback: 'Test assertions failed.' };
-    },
-  },
-  {
-    id: 'dbg-http-service',
-    number: '04',
-    difficulty: 'Advanced',
-    title: 'Repair broken HTTP service & loopback test',
-    errorFocus: 'E0101 · E0312 · E0408',
-    brief:
-      'fetch_status() touches the network without declaring std.http, ignores HttpError, and its test forgets http.Call.Loopback. Fix all three errors cleanly.',
-    checklist: [
-      'Declare needs { std.http } fails { HttpError } on fetch_status',
-      'Add ?? "{}" fallback on std.http.get',
-      'Provide http.Call.Loopback inside the test block',
+    checklistFa: [
+      'تغییر `let mut score: u64 = 10` به `let score: u64 = 10`',
+      'نگه‌داشتن خط `score += 5`',
+      'چاپ خروجی `Ada scored 15`',
     ],
-    mode: 'test',
-    starterCode: `fn fetch_status(url: str) -> str {
-    let body = std.http.get(url)
-    return body
-}
+    mode: 'run',
+    verification: 'verified',
+    starterCode: `namespace t
 
-test "checks local health endpoint" {
-    let resp = fetch_status("http://local/health") ?? "{}"
-    assert resp.contains("200")
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let mut score: u64 = 10
+    score += 5
+    let name = "Ada"
+    std.sys.Stdio.write_out("$name scored $score\\n")?
 }`,
-    solutionCode: `fn fetch_status(url: str) -> str needs { std.http } fails { HttpError } {
-    let body = std.http.get(url) ?? "{}"
-    return body
-}
+    solutionCode: `namespace t
 
-test "checks local health endpoint" {
-    provide { http.Call.Loopback } {
-        let resp = fetch_status("http://local/health") ?? "{}"
-        assert resp.contains("200")
-    }
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let score: u64 = 10
+    score += 5
+    let name = "Ada"
+    std.sys.Stdio.write_out("$name scored $score\\n")?
 }`,
-    hint: 'Add `needs { std.http } fails { HttpError }` to fetch_status, append `?? "{}"` on std.http.get, and wrap the test body in `provide { http.Call.Loopback } { ... }`.',
-    verify: ({ ok, errorCount, testsPassed, testsTotal, code }) => {
-      if (errorCount > 0) return { passed: false, feedback: `${errorCount} error(s) remaining — check needs, ??, and provide.` };
-      if (!code.includes('http.Call.Loopback')) {
-        return { passed: false, feedback: 'Provide http.Call.Loopback in the test.' };
+    hint: 'Just delete `mut` on line 4.',
+    hintFa: 'فقط کلمه `mut` رو توی خط ۴ پاک کنید.',
+    verify: ({ ok, errorCount, stdout, code }) => {
+      if (/\blet\s+mut\b/.test(code) || errorCount > 0) {
+        return {
+          passed: false,
+          feedback: 'Remove `mut` from `let mut score` to clear `old_syntax`.',
+          feedbackFa: 'کلمه `mut` رو از `let mut score` بردارید تا خطای `old_syntax` پاک شه.',
+        };
       }
-      return ok && testsPassed === testsTotal
-        ? { passed: true, feedback: 'All capability, error, and provider contracts repaired.' }
-        : { passed: false, feedback: 'Test did not pass.' };
+      if (!ok || !stdout.some((l) => l.trim() === 'Ada scored 15')) {
+        return {
+          passed: false,
+          feedback: 'Expected stdout to show `Ada scored 15`.',
+          feedbackFa: 'انتظار می‌ره خروجی `Ada scored 15` باشه.',
+        };
+      }
+      return {
+        passed: true,
+        feedback: 'Cleared `old_syntax` — plain `let` updates smoothly.',
+        feedbackFa: 'خطای `old_syntax` رفع شد و `let` ساده به‌خوبی تغییر کرد.',
+      };
     },
   },
   {
-    id: 'dbg-memenv-config',
+    id: 'dbg-enum-dot',
+    number: '04',
+    difficulty: 'Starter',
+    title: 'Remove dots inside enum declaration',
+    titleFa: 'حذف نقطه توی تعریف enum',
+    errorFocus: 'syntax_error',
+    brief:
+      'In Blood v0.0.30, enum variants are declared WITHOUT leading dots (`Open`, `Closed`). Leading dots belong only in expressions and `match` arms.',
+    briefFa:
+      'توی Blood نسخه `v0.0.30`، حالت‌های `enum` موقع تعریف نقطه اول ندارن (`Open` و `Closed`). نقطه فقط موقع استفاده و توی `match` میاد.',
+    checklist: [
+      'Change `.Open` and `.Closed` inside `enum Door` to `Open` and `Closed`',
+      'Keep `.Open` and `.Closed` inside `match d { ... }` and `label(.Open)`',
+      'Print `open` cleanly',
+    ],
+    checklistFa: [
+      'برداشتن نقطه از `.Open` و `.Closed` داخل `enum Door`',
+      'نگه‌داشتن نقطه داخل `match d { ... }` و `label(.Open)`',
+      'چاپ درست `open`',
+    ],
+    mode: 'run',
+    verification: 'verified',
+    starterCode: `namespace t
+
+enum Door {
+    .Open
+    .Closed
+}
+
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+        .Closed => "closed",
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${label(.Open)}\\n")?
+}`,
+    solutionCode: `namespace t
+
+enum Door {
+    Open
+    Closed
+}
+
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+        .Closed => "closed",
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${label(.Open)}\\n")?
+}`,
+    hint: 'Remove the `.` before `Open` and `Closed` on lines 4 and 5 only.',
+    hintFa: 'نقطه قبل `Open` و `Closed` رو فقط توی خط ۴ و ۵ بردارید.',
+    verify: ({ ok, errorCount, stdout }) => {
+      if (errorCount > 0) {
+        return {
+          passed: false,
+          feedback: `${errorCount} syntax error(s) remaining — remove leading dots inside enum Door.`,
+          feedbackFa: `هنوز ${errorCount} خطا مونده — نقطه‌های اول داخل \`enum Door\` رو بردارید.`,
+        };
+      }
+      return ok && stdout.some((l) => l.trim() === 'open')
+        ? {
+            passed: true,
+            feedback: 'Clean enum declaration — `.Open` matched to `open`.',
+            feedbackFa: 'تعریف `enum` درست شد و `.Open` خروجی `open` داد.',
+          }
+        : {
+            passed: false,
+            feedback: 'Expected stdout to print `open`.',
+            feedbackFa: 'انتظار می‌ره `open` چاپ شه.',
+          };
+    },
+  },
+  {
+    id: 'dbg-match-arm',
     number: '05',
     difficulty: 'Intermediate',
-    title: 'Isolate environment config with MemEnv',
-    errorFocus: 'E0101 · E0312 · E0408',
+    title: 'Complete an exhaustive match',
+    titleFa: 'کامل کردن match برای همه حالت‌ها',
+    errorFocus: 'match_exhaustive',
     brief:
-      'read_region() reads an environment variable without declaring std.env or handling EnvError, and its tests omit std.env.MemEnv. Repair all three contracts.',
+      '`Door` has two variants (`Open` and `Closed`), but `label` only handles `.Open`. Add the `.Closed` arm so every variant is covered.',
+    briefFa:
+      '`Door` دو حالت `Open` و `Closed` داره ولی `label` فقط `.Open` رو بررسی کرده. شاخه `.Closed` رو اضافه کنید.',
     checklist: [
-      'Declare needs { std.env } fails { EnvError } on read_region',
-      'Fallback with ?? "us-east-1" on std.env.get',
-      'Wrap both tests in provide { std.env.MemEnv }',
+      'Add `.Closed => "closed",` inside `match d { ... }`',
+      'Keep `.Open => "open",` intact',
+      'Pass both assertions in the test block',
+    ],
+    checklistFa: [
+      'اضافه کردن `.Closed => "closed",` داخل `match d { ... }`',
+      'نگه‌داشتن `.Open => "open",`',
+      'پاس شدن هر دو `assert` توی بلوک تست',
     ],
     mode: 'test',
-    starterCode: `fn read_region() -> str {
-    let val = std.env.get("APP_REGION")
-    return val
+    verification: 'unverified',
+    starterCode: `namespace t
+
+enum Door {
+    Open
+    Closed
 }
 
-test "reads configured region" {
-    std.env.set("APP_REGION", "eu-west-1")
-    assert read_region() == "eu-west-1"
-}
-
-test "falls back when region is unset" {
-    assert read_region() == "us-east-1"
-}`,
-    solutionCode: `fn read_region() -> str needs { std.env } fails { EnvError } {
-    let val = std.env.get("APP_REGION") ?? "us-east-1"
-    return val
-}
-
-test "reads configured region" {
-    provide { std.env.MemEnv } {
-        std.env.set("APP_REGION", "eu-west-1")
-        assert read_region() == "eu-west-1"
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
     }
 }
 
-test "falls back when region is unset" {
-    provide { std.env.MemEnv } {
-        assert read_region() == "us-east-1"
-    }
+test "labels both door states" {
+    assert label(.Open) == "open"
+    assert label(.Closed) == "closed"
 }`,
-    hint: 'Add `needs { std.env } fails { EnvError }` to read_region(), append `?? "us-east-1"` to std.env.get, and wrap both test bodies in `provide { std.env.MemEnv } { ... }`.',
+    solutionCode: `namespace t
+
+enum Door {
+    Open
+    Closed
+}
+
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+        .Closed => "closed",
+    }
+}
+
+test "labels both door states" {
+    assert label(.Open) == "open"
+    assert label(.Closed) == "closed"
+}`,
+    hint: 'Add `.Closed => "closed",` right beneath `.Open => "open",`.',
+    hintFa: 'درست زیر `.Open => "open",` بنویسید `.Closed => "closed",`.',
     verify: ({ ok, errorCount, testsPassed, testsTotal, code }) => {
-      if (errorCount > 0) return { passed: false, feedback: `${errorCount} error(s) remaining — check needs { std.env }, ??, and MemEnv.` };
-      if (!code.includes('std.env.MemEnv')) return { passed: false, feedback: 'Provide std.env.MemEnv in your tests.' };
-      return ok && testsPassed >= 2 && testsPassed === testsTotal
-        ? { passed: true, feedback: 'Environment access declared and isolated with MemEnv.' }
-        : { passed: false, feedback: `Tests passing: ${testsPassed}/${testsTotal}. Check the default region value.` };
+      if (errorCount > 0 || !code.includes('.Closed =>')) {
+        return {
+          passed: false,
+          feedback: 'Add `.Closed => "closed",` inside `match d { ... }`.',
+          feedbackFa: 'شاخه `.Closed => "closed",` رو داخل `match d { ... }` بذارید.',
+        };
+      }
+      return ok && testsPassed === testsTotal && testsTotal > 0
+        ? {
+            passed: true,
+            feedback: 'Exhaustive match complete — test passed.',
+            feedbackFa: 'هر دو حالت پوشش داده شدن و تست پاس شد.',
+          }
+        : {
+            passed: false,
+            feedback: 'Make sure both assertions in the test pass.',
+            feedbackFa: 'چک کنید هر دو شرط داخل تست پاس بشن.',
+          };
     },
   },
   {
-    id: 'dbg-multi-cap',
+    id: 'dbg-option-dot',
     number: '06',
     difficulty: 'Intermediate',
-    title: 'Combine Fs and clock capabilities cleanly',
-    errorFocus: 'E0101 · E0408',
+    title: 'Fix bare Some / None in expressions',
+    titleFa: 'اصلاح Some و None بدون نقطه',
+    errorFocus: 'unbound_name',
     brief:
-      'write_audit() logs a timestamped line to disk, yet only declares std.sys.Fs while calling std.clock.now_ms(). The test also lacks std.clock.Fake.',
+      'In Blood v0.0.30, `Option` variants in expressions must start with a dot: `.Some(42)` and `.None`. Bare `Some` / `None` fail with `unbound_name`.',
+    briefFa:
+      'توی Blood نسخه `v0.0.30`، حالت‌های `Option` توی عبارت‌ها باید با نقطه شروع شن: `.Some(42)` و `.None`. بدون نقطه خطای `unbound_name` می‌دن.',
     checklist: [
-      'Declare both std.sys.Fs and std.clock in needs { ... }',
-      'Provide both std.sys.MemFs and std.clock.Fake in the test',
-      'Verify the written audit entry matches "[1700] deploy"',
+      'Change `Some(x)` to `.Some(x)`',
+      'Change `None` to `.None`',
+      'Pass the test for both present and missing values',
+    ],
+    checklistFa: [
+      'تغییر `Some(x)` به `.Some(x)`',
+      'تغییر `None` به `.None`',
+      'پاس شدن تست برای هر دو حالت مقداردار و خالی',
     ],
     mode: 'test',
-    starterCode: `fn write_audit(path: str, action: str) -> bool needs { std.sys.Fs } fails { FsError } {
-    let ts = std.clock.now_ms()
-    std.sys.Fs.write_text(path, "[$ts] $action")?
-    return true
+    verification: 'unverified',
+    starterCode: `namespace t
+
+fn positive(n: i64) -> Option<i64> {
+    if n > 0 {
+        Some(n)
+    } else {
+        None
+    }
 }
 
-test "writes timestamped audit record" {
-    provide { std.sys.MemFs } {
-        std.clock.Fake.set(1700)
-        assert write_audit("audit.log", "deploy") == true
-        let saved = std.sys.Fs.read_text("audit.log") ?? ""
-        assert saved == "[1700] deploy"
-    }
+test "wraps positive numbers" {
+    assert positive(5) == .Some(5)
+    assert positive(0) == .None
 }`,
-    solutionCode: `fn write_audit(path: str, action: str) -> bool needs { std.sys.Fs, std.clock } fails { FsError } {
-    let ts = std.clock.now_ms()
-    std.sys.Fs.write_text(path, "[$ts] $action")?
-    return true
+    solutionCode: `namespace t
+
+fn positive(n: i64) -> Option<i64> {
+    if n > 0 {
+        .Some(n)
+    } else {
+        .None
+    }
 }
 
-test "writes timestamped audit record" {
-    provide { std.sys.MemFs, std.clock.Fake } {
-        std.clock.Fake.set(1700)
-        assert write_audit("audit.log", "deploy") == true
-        let saved = std.sys.Fs.read_text("audit.log") ?? ""
-        assert saved == "[1700] deploy"
-    }
+test "wraps positive numbers" {
+    assert positive(5) == .Some(5)
+    assert positive(0) == .None
 }`,
-    hint: 'Update the signature to `needs { std.sys.Fs, std.clock }` and the test to `provide { std.sys.MemFs, std.clock.Fake } { ... }`.',
+    hint: 'Prefix both `Some(n)` and `None` with a dot: `.Some(n)` and `.None`.',
+    hintFa: 'قبل `Some(n)` و `None` نقطه بذارید: `.Some(n)` و `.None`.',
     verify: ({ ok, errorCount, testsPassed, testsTotal, code }) => {
-      if (errorCount > 0) return { passed: false, feedback: `${errorCount} error(s) remaining — declare and provide both Fs and clock.` };
-      if (!code.includes('std.clock.Fake') || !code.includes('std.sys.MemFs')) {
-        return { passed: false, feedback: 'Provide both std.sys.MemFs and std.clock.Fake in the test.' };
+      if (errorCount > 0 || !code.includes('.Some(n)') || !code.includes('.None')) {
+        return {
+          passed: false,
+          feedback: 'Use `.Some(n)` and `.None` with leading dots.',
+          feedbackFa: 'از `.Some(n)` و `.None` با نقطه اول استفاده کنید.',
+        };
       }
-      return ok && testsPassed === testsTotal
-        ? { passed: true, feedback: 'Multi-capability contract repaired and verified deterministically.' }
-        : { passed: false, feedback: 'Audit log assertion failed.' };
+      return ok && testsPassed === testsTotal && testsTotal > 0
+        ? {
+            passed: true,
+            feedback: 'Option variants fixed — `.Some` and `.None` passed.',
+            feedbackFa: 'حالت‌های `Option` اصلاح شدن و تست پاس شد.',
+          }
+        : {
+            passed: false,
+            feedback: 'Check both assertions in the test block.',
+            feedbackFa: 'هر دو `assert` داخل تست رو بررسی کنید.',
+          };
     },
   },
   {
-    id: 'dbg-seeded-rand',
+    id: 'dbg-clock-fixed',
     number: '07',
     difficulty: 'Intermediate',
-    title: 'Make random dice rolls deterministic',
-    errorFocus: 'E0101 · E0408',
+    title: 'Replace std.clock.Fake with std.sys.Clock.Fixed',
+    titleFa: 'جایگزینی std.clock.Fake با std.sys.Clock.Fixed',
+    errorFocus: 'unbound_name',
     brief:
-      'roll_die() uses std.rand.int without declaring its capability, and the test calls it without seeding std.rand.Seeded. Fix both so every run produces the exact same roll.',
+      'There is no `std.clock.Fake` in Blood v0.0.30. The real fixed clock layer is `std.sys.Clock.Fixed` inside `provide { ... }`.',
+    briefFa:
+      'توی Blood نسخه `v0.0.30` چیزی به اسم `std.clock.Fake` وجود نداره. اسم واقعی ساعت ثابت `std.sys.Clock.Fixed` هست.',
     checklist: [
-      'Declare needs { std.rand } on roll_die',
-      'Wrap the test body in provide { std.rand.Seeded }',
-      'Confirm two rolls seeded with 42 always match',
+      'Replace `std.clock.Fake` with `std.sys.Clock.Fixed`',
+      'Keep the `provide { ... }` block bare with no extra arguments',
+      'Clear the `unbound_name` error',
     ],
-    mode: 'test',
-    starterCode: `fn roll_die() -> i64 {
-    return std.rand.int(1, 7)
-}
+    checklistFa: [
+      'تغییر `std.clock.Fake` به `std.sys.Clock.Fixed`',
+      'نگه‌داشتن بلوک `provide { std.sys.Clock.Fixed }` به‌شکل ساده',
+      'رفع خطای `unbound_name`',
+    ],
+    mode: 'check',
+    verification: 'unverified',
+    starterCode: `namespace t
 
-test "seeded rolls are repeatable" {
-    std.rand.Seeded.seed(42)
-    let first = roll_die()
-    std.rand.Seeded.seed(42)
-    let second = roll_die()
-    assert first == second
-    assert first >= 1
-    assert first <= 6
-}`,
-    solutionCode: `fn roll_die() -> i64 needs { std.rand } {
-    return std.rand.int(1, 7)
-}
-
-test "seeded rolls are repeatable" {
-    provide { std.rand.Seeded } {
-        std.rand.Seeded.seed(42)
-        let first = roll_die()
-        std.rand.Seeded.seed(42)
-        let second = roll_die()
-        assert first == second
-        assert first >= 1
-        assert first <= 6
+fn check_clock() needs { std.sys.Clock } {
+    provide { std.clock.Fake } {
+        // simulated clock scope (unverified)
     }
 }`,
-    hint: 'Add `needs { std.rand }` on roll_die() and wrap the test statements in `provide { std.rand.Seeded } { ... }`.',
-    verify: ({ ok, errorCount, testsPassed, testsTotal, code }) => {
-      if (errorCount > 0) return { passed: false, feedback: `${errorCount} error(s) remaining — check needs { std.rand } and provide { std.rand.Seeded }.` };
-      if (!code.includes('std.rand.Seeded')) return { passed: false, feedback: 'Provide std.rand.Seeded inside the test.' };
-      return ok && testsPassed === testsTotal
-        ? { passed: true, feedback: 'Randomness is now explicit and 100% repeatable.' }
-        : { passed: false, feedback: 'Seeded roll assertions failed.' };
+    solutionCode: `namespace t
+
+fn check_clock() needs { std.sys.Clock } {
+    provide { std.sys.Clock.Fixed } {
+        // simulated clock scope (unverified)
+    }
+}`,
+    hint: 'Change line 4 to `provide { std.sys.Clock.Fixed } {`.',
+    hintFa: 'خط ۴ رو بکنید `provide { std.sys.Clock.Fixed } {`.',
+    verify: ({ errorCount, code }) => {
+      if (code.includes('std.clock.Fake') || errorCount > 0) {
+        return {
+          passed: false,
+          feedback: 'Replace `std.clock.Fake` with `std.sys.Clock.Fixed`.',
+          feedbackFa: 'عبارت `std.clock.Fake` رو با `std.sys.Clock.Fixed` عوض کنید.',
+        };
+      }
+      if (!code.includes('std.sys.Clock.Fixed')) {
+        return {
+          passed: false,
+          feedback: 'Use `provide { std.sys.Clock.Fixed }`.',
+          feedbackFa: 'از `provide { std.sys.Clock.Fixed }` استفاده کنید.',
+        };
+      }
+      return {
+        passed: true,
+        feedback: 'Fixed layer name to `std.sys.Clock.Fixed`. (Note: unverified snippet.)',
+        feedbackFa: 'اسم لایه به `std.sys.Clock.Fixed` اصلاح شد. (توجه: نمونه تأییدنشده با کامپایلر واقعی.)',
+      };
     },
   },
   {
-    id: 'dbg-payload-enum',
+    id: 'dbg-block-comment',
     number: '08',
-    difficulty: 'Advanced',
-    title: 'Fix payload enum match & ParseError',
-    errorFocus: 'E0204 · E0312',
+    difficulty: 'Starter',
+    title: 'Replace refused /* */ comment with //',
+    titleFa: 'جایگزینی کامنت /* */ با //',
+    errorFocus: 'syntax_error',
     brief:
-      'parse_port_status() forgets to handle ParseError from parse_i64, and format_status() skips the .Invalid(raw) variant in its match block.',
+      'Blood v0.0.30 supports `//` line comments and `///` doc comments only. Block comments `/* ... */` are refused by the parser.',
+    briefFa:
+      'Blood نسخه `v0.0.30` فقط کامنت خطی `//` و کامنت مستندات `///` رو قبول می‌کنه. کامنت بلوکی `/* ... */` رد می‌شه.',
     checklist: [
-      'Handle ParseError with ?? -1 inside parse_port_status',
-      'Declare fails { ParseError } or guard invalid numbers safely',
-      'Add .Invalid(raw) => "bad: $raw" to format_status match',
+      'Replace `/* greet the user */` with `// greet the user`',
+      'Run the program with zero errors',
+      'Print `Hello, world!`',
     ],
-    mode: 'test',
-    starterCode: `enum PortStatus {
-    .Valid(port: i64),
-    .Invalid(raw: str)
-}
+    checklistFa: [
+      'تبدیل `/* greet the user */` به `// greet the user`',
+      'اجرا بدون خطا',
+      'چاپ خروجی `Hello, world!`',
+    ],
+    mode: 'run',
+    verification: 'unverified',
+    starterCode: `namespace t
 
-fn parse_port_status(raw: str) -> PortStatus {
-    let n = std.num.parse_i64(raw.trim())
-    if n < 1 {
-        return .Invalid(raw: raw)
-    }
-    return .Valid(port: n)
-}
-
-fn format_status(s: PortStatus) -> str {
-    match s {
-        .Valid(port) => "port: $port",
-    }
-}
-
-test "parses and formats valid and invalid ports" {
-    assert format_status(parse_port_status("8080")) == "port: 8080"
-    assert format_status(parse_port_status("nope")) == "bad: nope"
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    /* greet the user */
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
-    solutionCode: `enum PortStatus {
-    .Valid(port: i64),
-    .Invalid(raw: str)
-}
+    solutionCode: `namespace t
 
-fn parse_port_status(raw: str) -> PortStatus fails { ParseError } {
-    let n = std.num.parse_i64(raw.trim()) ?? -1
-    if n < 1 {
-        return .Invalid(raw: raw)
-    }
-    return .Valid(port: n)
-}
-
-fn format_status(s: PortStatus) -> str {
-    match s {
-        .Valid(port) => "port: $port",
-        .Invalid(raw) => "bad: $raw",
-    }
-}
-
-test "parses and formats valid and invalid ports" {
-    assert format_status(parse_port_status("8080")) == "port: 8080"
-    assert format_status(parse_port_status("nope")) == "bad: nope"
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    // greet the user
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
-    hint: 'Add `fails { ParseError }` and `?? -1` on `std.num.parse_i64(...)`, then add `.Invalid(raw) => "bad: $raw",` in format_status.',
-    verify: ({ ok, errorCount, testsPassed, testsTotal, code }) => {
-      if (errorCount > 0) return { passed: false, feedback: `${errorCount} error(s) remaining — check ParseError fallback and .Invalid match arm.` };
-      if (!code.includes('.Invalid(raw)')) return { passed: false, feedback: 'Handle `.Invalid(raw)` explicitly in format_status.' };
-      return ok && testsPassed === testsTotal
-        ? { passed: true, feedback: 'Payload enum is exhaustive and ParseError is handled cleanly.' }
-        : { passed: false, feedback: 'Check that invalid input formats as "bad: nope".' };
+    hint: 'Change line 4 to `// greet the user`.',
+    hintFa: 'خط ۴ رو بکنید `// greet the user`.',
+    verify: ({ ok, errorCount, stdout, code }) => {
+      if (code.includes('/*') || code.includes('*/') || errorCount > 0) {
+        return {
+          passed: false,
+          feedback: 'Remove `/* ... */` and use a `//` line comment instead.',
+          feedbackFa: 'کامنت `/* ... */` رو بردارید و به‌جاش از `//` استفاده کنید.',
+        };
+      }
+      return ok && stdout.some((l) => l.trim() === 'Hello, world!')
+        ? {
+            passed: true,
+            feedback: 'Block comment removed — program printed `Hello, world!`.',
+            feedbackFa: 'کامنت اصلاح شد و برنامه `Hello, world!` رو چاپ کرد.',
+          }
+        : {
+            passed: false,
+            feedback: 'Expected stdout to print `Hello, world!`.',
+            feedbackFa: 'انتظار می‌ره `Hello, world!` چاپ شه.',
+          };
     },
   },
 ];

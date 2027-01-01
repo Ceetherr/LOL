@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../lib/i18n';
+import { BLOOD_VERSION } from '../lib/bloodMeta';
 import { BidiText } from './BidiText';
 import { SectionLayout, Stamp } from './InkPrimitives';
 import { HalftoneCompilerGates } from './HalftoneCanvas';
@@ -30,9 +31,9 @@ const TOUR_STEPS: TourStep[] = [
     titleEn: 'clear variables & typed functions',
     titleFa: 'متغیر ثابت و تابع شفاف',
     bodyEn:
-      'every value starts locked with `let`, and every function puts its inputs and return type right on the first line—no guesswork needed.',
+      `create local values with \`let\` (mutable by default in ${BLOOD_VERSION}), and every function puts its inputs and return type right on the first line.`,
     bodyFa:
-      'با `let` متغیرها به‌صورت پیش‌فرض ثابتن، و هر تابع همون خط اول می‌گه چه ورودی‌ای می‌گیره و چی برمی‌گردونه.',
+      `با \`let\` متغیر می‌سازید (توی \`${BLOOD_VERSION}\` پیش‌فرض قابل تغییره) و هر تابع همون خط اول می‌گه چه ورودی‌ای می‌گیره و چی برمی‌گردونه.`,
     takeawayEn: 'read one line, know the shape.',
     takeawayFa: 'با خوندن یه خط همه‌چیز مشخصه.',
   },
@@ -45,9 +46,9 @@ const TOUR_STEPS: TourStep[] = [
     titleEn: 'explicit permissions (needs)',
     titleFa: 'مجوز دسترسی با needs',
     bodyEn:
-      'functions cannot secretly touch files or the internet. if code reads disk, `needs { std.sys.Fs }` must appear in the header or the compiler raises E0101.',
+      'functions cannot secretly touch stdout or files. if code prints or reads disk, `needs { std.sys.Stdio }` or `needs { std.sys.Fs }` appears in the header — otherwise Blood reports `service_wiring`.',
     bodyFa:
-      'هیچ تابعی نمی‌تونه بدون اجازه بره سراغ فایل یا اینترنت؛ اگه با فایل کار داره باید همون بالا `needs { std.sys.Fs }` رو بنویسه.',
+      'هیچ تابعی نمی‌تونه بی‌اجازه بره سراغ خروجی یا فایل‌ها؛ باید توی خط تابع `needs { std.sys.Stdio }` یا `needs { std.sys.Fs }` بنویسید، وگرنه `service_wiring` می‌گیرید.',
     takeawayEn: 'zero hidden side effects.',
     takeawayFa: 'هیچ دسترسی پنهانی وجود نداره.',
   },
@@ -60,9 +61,9 @@ const TOUR_STEPS: TourStep[] = [
     titleEn: 'safety rails (?? & exhaustive match)',
     titleFa: 'کنترل‌های ایمنی (?? و match)',
     bodyEn:
-      'possible failures use calm inline backups like `?? "dev"`, and `match` refuses to compile if you forget even one enum state (E0204).',
+      'possible failures use calm inline backups like `?? "dev"`, and `match` requires handling every enum variant explicitly.',
     bodyFa:
-      'با `?? "dev"` یه مقدار پیش‌فرض برای حالت خطا می‌ذارید؛ `match` هم نمی‌ذاره حتی یه حالت از `enum` جا بیفته (`E0204`).',
+      'با `?? "dev"` یه مقدار پیش‌فرض برای حالت خطا می‌ذارید؛ `match` هم می‌خواد همه حالت‌های `enum` رو روشن و کامل بنویسید.',
     takeawayEn: 'bugs caught before runtime.',
     takeawayFa: 'خطاها قبل از اجرا مشخص می‌شن.',
   },

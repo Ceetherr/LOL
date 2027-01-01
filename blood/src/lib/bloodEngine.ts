@@ -1,3 +1,5 @@
+import { BLOOD_VERSION } from './bloodMeta';
+
 export type BloodTokenKind =
   | 'keyword'
   | 'effect'
@@ -129,10 +131,11 @@ export interface RunResult {
 }
 
 const KEYWORDS = new Set([
-  'pub', 'fn', 'let', 'mut', 'struct', 'enum', 'match', 'if', 'else',
+  'namespace', 'pub', 'priv', 'fn', 'let', 'struct', 'enum', 'match', 'if', 'else',
   'for', 'in', 'while', 'return', 'test', 'assert', 'verify', 'service',
-  'layer', 'import', 'const', 'type', 'as', 'break', 'continue', 'mod',
-  'trait', 'impl', 'loop', 'where', 'use',
+  'layer', 'const', 'type', 'break', 'continue', 'mod',
+  'trait', 'impl', 'loop', 'where', 'fail', 'try', 'catch',
+  'is', 'as', 'defer', 'errdefer', 'linear', 'move', 'mut', 'self', 'dbg',
 ]);
 
 const EFFECT_KEYWORDS = new Set([
@@ -143,62 +146,40 @@ const EFFECT_KEYWORDS = new Set([
 const BOOLEANS = new Set(['true', 'false']);
 
 const PRIMITIVE_TYPES = new Set([
-  'i8', 'i16', 'i32', 'i64', 'i128',
-  'u8', 'u16', 'u32', 'u64', 'u128',
-  'f32', 'f64', 'bool', 'char', 'str', 'String',
+  'i8', 'i16', 'i32', 'i64', 'i128', 'isize',
+  'u8', 'u16', 'u32', 'u64', 'u128', 'usize',
+  'f32', 'f64', 'bool', 'char', 'str', 'String', 'Bytes',
   'Option', 'Result', 'Vec', 'Map', 'Set', 'Unit', 'Self',
+  'Malformed', 'NotFound',
 ]);
 
 const CAPABILITY_PROVIDERS: Record<string, string[]> = {
-  'std.sys.Fs': ['std.sys.Fs', 'std.sys.MemFs', 'MemFs'],
-  'std.http': ['std.http.Client', 'std.http.Loopback', 'http.Call.Loopback', 'Loopback'],
-  'std.clock': ['std.clock.Clock', 'std.clock.Fake', 'FakeClock'],
-  'std.env': ['std.env.Env', 'std.env.MemEnv'],
-  'std.rand': ['std.rand.Rng', 'std.rand.Seeded'],
+  'std.sys.Stdio': ['std.sys.Stdio', 'std.sys.Stdio.Null'],
+  'std.sys.Fs': ['std.sys.Fs', 'std.sys.MemFs', 'MemFs', 'std.r#test.TempDir'],
+  'std.sys.Clock': ['std.sys.Clock', 'std.sys.Clock.Fixed', 'std.tasks.SimClock'],
+  'std.Log': ['std.Log', 'std.Log.Sim'],
 };
 
-// Map capability call patterns to the required `needs` entry
+// Map capability call patterns to the required `needs` entry (Blood v0.0.30 reference)
 const CAPABILITY_CALLS: Array<{ regex: RegExp; cap: string; providerHint: string; label: string }> = [
   {
-    regex: /\bstd\.sys\.Fs\.(?:read_text|write_text|exists|remove|list_dir)\b|\bstd\.sys\.(?:read_text|write_text)\b/,
+    regex: /\bstd\.sys\.Stdio\.write_out\b/,
+    cap: 'std.sys.Stdio',
+    providerHint: 'std.sys.Stdio',
+    label: 'Standard I/O service',
+  },
+  {
+    regex: /\bstd\.sys\.Fs\.(?:read_text|write_text|read|write|exists)\b|\bstd\.sys\.write_text\b/,
     cap: 'std.sys.Fs',
     providerHint: 'std.sys.MemFs',
-    label: 'Filesystem capability',
-  },
-  {
-    regex: /\bstd\.http\.(?:get|post|put|delete)\b|\bhttp\.Call\./,
-    cap: 'std.http',
-    providerHint: 'http.Call.Loopback',
-    label: 'HTTP client capability',
-  },
-  {
-    regex: /\bstd\.clock\.(?:now_ms|now|sleep)\b/,
-    cap: 'std.clock',
-    providerHint: 'std.clock.Fake',
-    label: 'System clock capability',
-  },
-  {
-    regex: /\bstd\.env\.(?:get|set)\b/,
-    cap: 'std.env',
-    providerHint: 'std.env.MemEnv',
-    label: 'Environment capability',
-  },
-  {
-    regex: /\bstd\.rand\.(?:int|next)\b/,
-    cap: 'std.rand',
-    providerHint: 'std.rand.Seeded',
-    label: 'Randomness capability',
+    label: 'Filesystem service',
   },
 ];
 
-// Built-in fallible functions
+// Built-in fallible functions (Blood v0.0.30 uses std.sys.IoError for Stdio/Fs)
 const FALLIBLE_CALLS: Array<{ regex: RegExp; errorType: string; name: string }> = [
-  { regex: /\bstd\.sys\.Fs\.read_text\b|\bstd\.sys\.read_text\b/, errorType: 'FsError', name: 'read_text' },
-  { regex: /\bstd\.sys\.Fs\.write_text\b|\bstd\.sys\.write_text\b/, errorType: 'FsError', name: 'write_text' },
-  { regex: /\bstd\.num\.parse_(?:u64|i64|i32|u32|f64)\b/, errorType: 'ParseError', name: 'parse_num' },
-  { regex: /\bstd\.http\.(?:get|post|put|delete)\b/, errorType: 'HttpError', name: 'http' },
-  { regex: /\bstd\.env\.get\b/, errorType: 'EnvError', name: 'env.get' },
-  { regex: /\bstd\.json\.decode\b/, errorType: 'JsonError', name: 'json.decode' },
+  { regex: /\bstd\.sys\.Stdio\.write_out\b/, errorType: 'std.sys.IoError', name: 'write_out' },
+  { regex: /\bstd\.sys\.Fs\.(?:read_text|write_text|read|write)\b|\bstd\.sys\.write_text\b/, errorType: 'std.sys.IoError', name: 'Fs' },
 ];
 
 export function tokenizeBloodLine(line: string): BloodToken[] {
@@ -404,7 +385,7 @@ function findBlockEndLine(lines: string[], startLineIdx: number): number {
   for (let i = startLineIdx; i < lines.length; i++) {
     const clean = stripCommentsAndStrings(lines[i]);
     // On the header line itself, start from the LAST '{' so clauses like
-    // `needs { std.sys.Fs } fails { FsError } {` or `provide { MemFs } {`
+    // `needs { std.sys.Fs } fails { std.sys.IoError } {` or `provide { MemFs } {`
     // do not prematurely terminate at the clause's closing '}'.
     let startCol = 0;
     if (i === startLineIdx) {
@@ -455,6 +436,164 @@ export function analyzeBlood(source: string): BloodAnalysis {
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
+    // Refuse block comments /* ... */ (not supported in Blood)
+    const cleanComment = stripCommentsAndStrings(raw);
+    const blockCommentIdx = cleanComment.indexOf('/*');
+    if (blockCommentIdx !== -1) {
+      addDiag({
+        code: 'syntax_error',
+        severity: 'error',
+        line: i + 1,
+        col: blockCommentIdx + 1,
+        endCol: blockCommentIdx + 3,
+        message: `Block comments /* ... */ are refused in Blood ${BLOOD_VERSION}`,
+        hint: 'Use // for line comments or /// for doc comments.',
+        docId: 'syntax',
+      });
+    }
+
+    // Real Blood mistake checks (line-level)
+    const printlnMatch = cleanComment.match(/\b(println|print)\s*\(/);
+    if (printlnMatch) {
+      const col = (printlnMatch.index ?? 0) + 1;
+      addDiag({
+        code: 'unbound_name',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + printlnMatch[1].length,
+        message: `unbound_name: ${printlnMatch[1]}`,
+        hint: `Blood ${BLOOD_VERSION} has no println. Use std.sys.Stdio.write_out("...\\n")? with needs { std.sys.Stdio } fails { std.sys.IoError }.`,
+        docId: 'basics',
+        quickFix: {
+          label: 'Use std.sys.Stdio.write_out',
+          apply: (src) => {
+            const ls = src.split('\n');
+            ls[i] = ls[i].replace(/\b(?:println|print)\s*\((.*)\)/, 'std.sys.Stdio.write_out($1)?');
+            return ls.join('\n');
+          },
+        },
+      });
+    }
+
+    const letMutMatch = cleanComment.match(/\blet\s+mut\b/);
+    if (letMutMatch) {
+      const col = (letMutMatch.index ?? 0) + 1;
+      addDiag({
+        code: 'old_syntax',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + letMutMatch[0].length,
+        message: `old_syntax: \`let mut\` is rejected in Blood ${BLOOD_VERSION}`,
+        hint: 'Local `let` bindings are mutable by default; `mut` and `move` belong at call sites (`f(mut x)`, `f(move x)`). Remove `mut`.',
+        docId: 'syntax',
+        quickFix: {
+          label: 'Remove mut keyword',
+          apply: (src) => {
+            const ls = src.split('\n');
+            ls[i] = ls[i].replace(/\blet\s+mut\s+/, 'let ');
+            return ls.join('\n');
+          },
+        },
+      });
+    }
+
+    const fakeClockMatch = cleanComment.match(/\bstd\.clock\.Fake\b/);
+    if (fakeClockMatch) {
+      const col = (fakeClockMatch.index ?? 0) + 1;
+      addDiag({
+        code: 'unbound_name',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + fakeClockMatch[0].length,
+        message: 'unbound_name: std.clock.Fake',
+        hint: `Use real Blood ${BLOOD_VERSION} clock layers: \`std.sys.Clock.Fixed\` or \`std.tasks.SimClock\`.`,
+        docId: 'services',
+      });
+    }
+
+    const fakeErrMatch = cleanComment.match(/\b(FsError|ParseError|EnvError|HttpError)\b/);
+    if (fakeErrMatch) {
+      const col = (fakeErrMatch.index ?? 0) + 1;
+      addDiag({
+        code: 'unbound_name',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + fakeErrMatch[1].length,
+        message: `unbound_name: ${fakeErrMatch[1]}`,
+        hint: `Not a real Blood ${BLOOD_VERSION} error type. Use \`std.sys.IoError\`, \`Malformed\`, \`NotFound\`, \`std.Overflow\`, or \`std.Nonzero\`.`,
+        docId: 'errors',
+      });
+    }
+
+    const toLowerMatch = cleanComment.match(/\.to_lower\s*\(/);
+    if (toLowerMatch) {
+      const col = (toLowerMatch.index ?? 0) + 1;
+      addDiag({
+        code: 'unbound_name',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + 9,
+        message: `str has no .to_lower() method in Blood ${BLOOD_VERSION}`,
+        hint: 'Use `std.text` helpers (check `blood map --sig \'std.text.*\'` locally).',
+        docId: 'syntax',
+      });
+    }
+
+    const bareOptionMatch = cleanComment.match(/(?<![.\w])(Some\s*\(|None\b|Ok\s*\(|Err\s*\()/);
+    if (bareOptionMatch && !/\benum\s+(?:Option|Result)\b/.test(cleanComment)) {
+      const col = (bareOptionMatch.index ?? 0) + 1;
+      const word = bareOptionMatch[1].replace(/\s*\($/, '');
+      addDiag({
+        code: 'unbound_name',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + word.length,
+        message: `unbound_name: ${word}`,
+        hint: `Prefix Option/Result variants with a dot in expressions: .${word === 'None' ? 'None' : `${word}(v)`}.`,
+        docId: 'data',
+      });
+    }
+
+    const fakeApiMatch = cleanComment.match(/\b(std\.http\.get|std\.env\.get|http\.Call\.Loopback|std\.env\.MemEnv|std\.rand\.Seeded|std\.clock\.now_ms)\b/);
+    if (fakeApiMatch) {
+      const col = (fakeApiMatch.index ?? 0) + 1;
+      addDiag({
+        code: 'unsupported',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + fakeApiMatch[1].length,
+        message: `unsupported: \`${fakeApiMatch[1]}\` does not exist in Blood ${BLOOD_VERSION}`,
+        hint: `Use real Blood ${BLOOD_VERSION} APIs: std.sys.Stdio, std.sys.Fs, std.sys.MemFs, std.r#test.TempDir, std.sys.Clock.Fixed, std.tasks.SimClock, std.Log.Sim, pkg/http.`,
+        docId: 'errors',
+      });
+    }
+
+    // Honest unsupported check for REAL Blood v0.0.30 features the browser simulator cannot execute accurately
+    const unsupMatch = cleanComment.match(
+      /\b(std\.r#test\.TempDir|std\.tasks\.SimClock|std\.sys\.Clock\.Fixed|std\.Log\.Sim|std\.sys\.Fs\.(?:read|write)\b|pkg\/http|pkg\/verify|verify\.ReachTracker|trait\s+[A-Z]|impl\s+[A-Z]|linear\s+(?:fn|struct|enum|type)|Bytes\.from|fork\s*\{|race\s*\{|spawn\s*\{)|^\s*(?:pub\s+|priv\s+)?(service|layer)\s+[A-Z]|(\b(?:extern\s+"|r#"))/
+    );
+    if (unsupMatch) {
+      const matchedText = unsupMatch[1] || unsupMatch[2] || unsupMatch[3];
+      const col = (unsupMatch.index ?? 0) + 1;
+      addDiag({
+        code: 'unsupported',
+        severity: 'error',
+        line: i + 1,
+        col,
+        endCol: col + matchedText.length,
+        message: `Real Blood only (unsupported in browser simulator): \`${matchedText}\``,
+        hint: `This page is an educational simulator, not the real Blood ${BLOOD_VERSION} compiler. Run this snippet locally with \`blood check\` / \`blood test\` / \`blood run\`.`,
+        docId: 'errors',
+      });
+    }
+
     let inStr = false;
     let strStart = 0;
     for (let j = 0; j < raw.length; j++) {
@@ -476,7 +615,7 @@ export function analyzeBlood(source: string): BloodAnalysis {
           const top = stack[stack.length - 1];
           if (!top || top.ch !== closers[ch]) {
             addDiag({
-              code: 'E0501',
+              code: 'syntax_error',
               severity: 'error',
               line: i + 1,
               col: j + 1,
@@ -493,7 +632,7 @@ export function analyzeBlood(source: string): BloodAnalysis {
     }
     if (inStr) {
       addDiag({
-        code: 'E0502',
+        code: 'syntax_error',
         severity: 'error',
         line: i + 1,
         col: strStart + 1,
@@ -515,7 +654,7 @@ export function analyzeBlood(source: string): BloodAnalysis {
 
   for (const unclosed of stack) {
     addDiag({
-      code: 'E0501',
+      code: 'syntax_error',
       severity: 'error',
       line: unclosed.line,
       col: unclosed.col,
@@ -533,46 +672,60 @@ export function analyzeBlood(source: string): BloodAnalysis {
   for (let i = 0; i < lines.length; i++) {
     const clean = stripCommentsAndStrings(lines[i]);
 
-    // Enum
-    const enumMatch = clean.match(/^\s*(?:pub\s+)?enum\s+([A-Z][A-Za-z0-9_]*)\s*\{/);
+    // Enum (variants declared WITHOUT leading dots; reject leading dots inside enum decl)
+    const enumMatch = clean.match(/^\s*(?:pub\s+|priv\s+)?enum\s+([A-Z][A-Za-z0-9_]*)(?:<[^>]*>)?\s*\{/);
     if (enumMatch) {
       const end = findBlockEndLine(lines, i);
       const variants: string[] = [];
       for (let k = i; k <= end; k++) {
         const bodyLine = stripCommentsAndStrings(lines[k]);
-        const slice = k === i ? bodyLine.slice(bodyLine.indexOf('{') + 1) : bodyLine;
-        const vMatches = slice.matchAll(/\.([A-Z][A-Za-z0-9_]*)/g);
-        for (const vm of vMatches) {
-          if (!variants.includes(vm[1])) variants.push(vm[1]);
+        const slice = k === i ? bodyLine.slice(bodyLine.indexOf('{') + 1) : k === end ? bodyLine.slice(0, bodyLine.indexOf('}')) : bodyLine;
+        const dotMatches = slice.matchAll(/\.([A-Z][A-Za-z0-9_]*)/g);
+        for (const dm of dotMatches) {
+          addDiag({
+            code: 'syntax_error',
+            severity: 'error',
+            line: k + 1,
+            col: (dm.index ?? 0) + 1,
+            endCol: (dm.index ?? 0) + dm[0].length + 1,
+            message: `Enum variant '${dm[1]}' must be declared without a leading dot`,
+            hint: `Write \`${dm[1]}\` inside \`enum ${enumMatch[1]}\`, and use \`.${dm[1]}\` only in expressions and match arms.`,
+            docId: 'data',
+          });
+          if (!variants.includes(dm[1])) variants.push(dm[1]);
+        }
+        const bareMatches = slice.matchAll(/(?:^|[,\s])([A-Z][A-Za-z0-9_]*)(?=\s*(?:\(|,|$|\n|\}))/g);
+        for (const vm of bareMatches) {
+          if (vm[1] !== enumMatch[1] && !variants.includes(vm[1])) variants.push(vm[1]);
         }
       }
       enums.push({ name: enumMatch[1], line: i + 1, variants });
     }
 
     // Struct
-    const structMatch = clean.match(/^\s*(?:pub\s+)?struct\s+([A-Z][A-Za-z0-9_]*)\s*\{/);
+    const structMatch = clean.match(/^\s*(?:pub\s+|priv\s+)?struct\s+([A-Z][A-Za-z0-9_]*)(?:<[^>]*>)?\s*\{/);
     if (structMatch) {
       const end = findBlockEndLine(lines, i);
       const fields: string[] = [];
       for (let k = i + 1; k < end; k++) {
-        const fMatch = stripCommentsAndStrings(lines[k]).match(/^\s*(?:pub\s+)?([a-z_][A-Za-z0-9_]*)\s*:\s*([^,\n}]+)/);
+        const fMatch = stripCommentsAndStrings(lines[k]).match(/^\s*(?:pub\s+|priv\s+)?([a-z_][A-Za-z0-9_]*)\s*:\s*([^,\n}]+)/);
         if (fMatch) fields.push(`${fMatch[1]}: ${fMatch[2].trim()}`);
       }
       structs.push({ name: structMatch[1], line: i + 1, fields });
     }
 
     // Service
-    const serviceMatch = clean.match(/^\s*(?:pub\s+)?(?:service|effect)\s+([A-Z][A-Za-z0-9_]*)\b/);
+    const serviceMatch = clean.match(/^\s*(?:pub\s+|priv\s+)?(?:service|effect)\s+([A-Z][A-Za-z0-9_]*)\b/);
     if (serviceMatch) {
       services.push({ name: serviceMatch[1], line: i + 1 });
     }
 
-    // Function
+    // Function or Method (`fn Type.method(...)` / `pub fn name<T>(...)`)
     const fnMatch = clean.match(
-      /^\s*(pub\s+)?fn\s+([a-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)(?:\s*->\s*([A-Za-z0-9_<>,.\s\[\]]+?))?(?:\s+needs\s*\{([^}]*)\})?(?:\s+fails\s*\{([^}]*)\})?(?:\s*\/\s*\{([^}]*)\})?\s*\{/
+      /^\s*(pub\s+|priv\s+)?fn\s+((?:[A-Z][A-Za-z0-9_]*\.)?[a-z_][A-Za-z0-9_]*)(?:<[^>]*>)?\s*\(([^)]*)\)(?:\s*->\s*([A-Za-z0-9_<>,.\s\[\]()]+?))?(?:\s+needs\s*\{([^}]*)\})?(?:\s+fails\s*\{([^}]*)\})?(?:\s*\/\s*\{([^}]*)\})?\s*\{/
     );
     if (fnMatch) {
-      const isPub = Boolean(fnMatch[1]);
+      const isPub = Boolean(fnMatch[1]?.trim() === 'pub');
       const name = fnMatch[2];
       const params = (fnMatch[3] || '').trim();
       const returnType = (fnMatch[4] || 'Unit').trim();
@@ -657,38 +810,33 @@ export function analyzeBlood(source: string): BloodAnalysis {
         const rhs = typedLet[4].trim();
         varTypes.set(varName, declaredType);
 
-        // E0602 basic literal mismatch check
+        // type_mismatch basic literal mismatch check
         const rawRhs = rawLine.slice(rawLine.indexOf('=') + 1).trim();
         if (/^(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64)$/.test(declaredType) && rawRhs.startsWith('"')) {
           const col = rawLine.indexOf('"') + 1;
           addDiag({
-            code: 'E0602',
+            code: 'type_mismatch',
             severity: 'error',
             line: k + 1,
             col,
             endCol: rawLine.length + 1,
-            message: `Type mismatch: expected '${declaredType}', found 'str'`,
-            hint: `Convert with std.num.parse_${declaredType}(...) or change '${varName}' to type 'str'.`,
+            message: `type_mismatch: expected '${declaredType}', found 'str'`,
+            hint: `Pass a numeric literal or change '${varName}' to type 'str'.`,
             docId: 'errors',
           });
         } else if ((declaredType === 'str' || declaredType === 'String') && /^-?\d+(?:\.\d+)?$/.test(rhs)) {
           const col = rawLine.indexOf(rhs) + 1;
           addDiag({
-            code: 'E0602',
+            code: 'type_mismatch',
             severity: 'error',
             line: k + 1,
             col,
             endCol: col + rhs.length,
-            message: `Type mismatch: expected '${declaredType}', found integer literal`,
+            message: `type_mismatch: expected '${declaredType}', found integer literal`,
             hint: `Wrap the value in double quotes ("${rhs}") or change type annotation.`,
             docId: 'errors',
           });
         }
-      }
-
-      const mutMatch = clean.match(/\blet\s+mut\s+([a-z_][A-Za-z0-9_]*)\b/);
-      if (mutMatch) {
-        mutVars.push({ name: mutMatch[1], line: k + 1, col: clean.indexOf(mutMatch[1]) + 1 });
       }
 
       // Check capability calls inside function body (skip provide header lines)
@@ -704,12 +852,12 @@ export function analyzeBlood(source: string): BloodAnalysis {
               const col = (m.index ?? 0) + 1;
               const fnLineIdx = sym.line - 1;
               addDiag({
-                code: 'E0101',
+                code: 'service_wiring',
                 severity: 'error',
                 line: k + 1,
                 col,
                 endCol: col + m[0].length,
-                message: `Missing capability '${rule.cap}' in function '${sym.name}'`,
+                message: `this call needs \`${rule.cap}\``,
                 hint: `${rule.label} used without declaring \`needs { ${rule.cap} }\` on \`fn ${sym.name}\`.`,
                 docId: 'effects',
                 quickFix: {
@@ -723,6 +871,8 @@ export function analyzeBlood(source: string): BloodAnalysis {
                         const trimmed = inner.trim();
                         return `needs { ${trimmed ? trimmed + ', ' : ''}${rule.cap} }`;
                       });
+                    } else if (/\bfails\s*\{/.test(sig)) {
+                      ls[fnLineIdx] = sig.replace(/\bfails\s*\{/, `needs { ${rule.cap} } fails {`);
                     } else {
                       ls[fnLineIdx] = sig.replace(/\s*\{/, ` needs { ${rule.cap} } {`);
                     }
@@ -744,12 +894,12 @@ export function analyzeBlood(source: string): BloodAnalysis {
           if (!handledInLine) {
             const col = (m.index ?? 0) + 1;
             addDiag({
-              code: 'E0312',
+              code: 'service_wiring',
               severity: 'error',
               line: k + 1,
               col,
               endCol: col + m[0].length,
-              message: `Unhandled failure '${fc.errorType}' from ${fc.name}`,
+              message: `unhandled failure \`${fc.errorType}\` from ${fc.name}`,
               hint: `Propagate with '?' (requires \`fails { ${fc.errorType} }\`) or provide a fallback with '??'.`,
               docId: 'errors',
               quickFix: {
@@ -779,12 +929,12 @@ export function analyzeBlood(source: string): BloodAnalysis {
             const col = (cm.index ?? 0) + 1;
             const fnLineIdx = sym.line - 1;
             addDiag({
-              code: 'E0101',
+              code: 'service_wiring',
               severity: 'error',
               line: k + 1,
               col,
               endCol: col + calleeName.length,
-              message: `Call to '${calleeName}' requires capability '${req}'`,
+              message: `this call to '${calleeName}' needs \`${req}\``,
               hint: `Add \`needs { ${req} }\` to \`fn ${sym.name}\` or wrap the call in \`provide { ... }\`.`,
               docId: 'effects',
               quickFix: {
@@ -795,6 +945,8 @@ export function analyzeBlood(source: string): BloodAnalysis {
                   if (!sig) return src;
                   if (/\bneeds\s*\{/.test(sig)) {
                     ls[fnLineIdx] = sig.replace(/\bneeds\s*\{([^}]*)\}/, (_, inner) => `needs { ${inner.trim()}, ${req} }`);
+                  } else if (/\bfails\s*\{/.test(sig)) {
+                    ls[fnLineIdx] = sig.replace(/\bfails\s*\{/, `needs { ${req} } fails {`);
                   } else {
                     ls[fnLineIdx] = sig.replace(/\s*\{/, ` needs { ${req} } {`);
                   }
@@ -808,12 +960,12 @@ export function analyzeBlood(source: string): BloodAnalysis {
         if (callee.fails.length > 0 && !clean.includes('??') && !clean.includes('?') && !hasFails) {
           const col = (cm.index ?? 0) + 1;
           addDiag({
-            code: 'E0312',
+            code: 'service_wiring',
             severity: 'error',
             line: k + 1,
             col,
             endCol: col + calleeName.length,
-            message: `Call to '${calleeName}' may fail with { ${callee.fails.join(', ')} }`,
+            message: `call to '${calleeName}' may fail with { ${callee.fails.join(', ')} }`,
             hint: `Use '??' for a default value or add \`fails { ${callee.fails[0]} }\` to '${sym.name}'.`,
             docId: 'errors',
           });
@@ -841,13 +993,13 @@ export function analyzeBlood(source: string): BloodAnalysis {
             if (missing.length > 0) {
               const col = (matchStmt.index ?? 0) + 1;
               addDiag({
-                code: 'E0204',
+                code: 'match_exhaustive',
                 severity: 'error',
                 line: k + 1,
                 col,
                 endCol: col + matchStmt[0].length,
                 message: `Non-exhaustive match on '${enumSym.name}': missing ${missing.map((v) => `.${v}`).join(', ')}`,
-                hint: `Blood enforces exhaustive pattern matching. Handle ${missing.map((v) => `.${v}`).join(', ')} or add a '_ =>' arm.`,
+                hint: `Handle ${missing.map((v) => `.${v}`).join(', ')} or add a '_ =>' arm.`,
                 docId: 'match',
                 quickFix: {
                   label: `Insert missing arm${missing.length > 1 ? 's' : ''}: ${missing.map((v) => `.${v}`).join(', ')}`,
@@ -866,32 +1018,8 @@ export function analyzeBlood(source: string): BloodAnalysis {
       }
     }
 
-    // Check unused mut
-    const bodyText = lines.slice(start + 1, end).map(stripCommentsAndStrings).join('\n');
-    for (const mv of mutVars) {
-      const assignRegex = new RegExp(`\\b${mv.name}\\s*(?:=|\\+=|-=|\\*=)(?!=)`);
-      const matches = bodyText.match(new RegExp(assignRegex, 'g')) || [];
-      if (matches.length <= 1) {
-        addDiag({
-          code: 'W0104',
-          severity: 'warning',
-          line: mv.line,
-          col: mv.col,
-          endCol: mv.col + mv.name.length,
-          message: `Variable '${mv.name}' is marked 'mut' but never reassigned`,
-          hint: `Remove 'mut' if '${mv.name}' does not need to change.`,
-          docId: 'syntax',
-          quickFix: {
-            label: 'Remove mut keyword',
-            apply: (src) => {
-              const ls = src.split('\n');
-              ls[mv.line - 1] = ls[mv.line - 1].replace(/\blet\s+mut\s+/, 'let ');
-              return ls.join('\n');
-            },
-          },
-        });
-      }
-    }
+    // Unused mut variable list is intentionally empty (let mut is already rejected with old_syntax)
+    void mutVars;
 
     // Basic return type literal mismatch on last expression
     if (sym.returnType && sym.returnType !== 'Unit') {
@@ -901,24 +1029,24 @@ export function analyzeBlood(source: string): BloodAnalysis {
         const cleanTrim = stripCommentsAndStrings(trimmed);
         if (/^(i8|i16|i32|i64|u8|u16|u32|u64)$/.test(sym.returnType) && /^"[^"]*"$/.test(trimmed)) {
           addDiag({
-            code: 'E0602',
+            code: 'type_mismatch',
             severity: 'error',
             line: k + 1,
             col: lines[k].indexOf('"') + 1,
             endCol: lines[k].length + 1,
-            message: `Return type mismatch in '${sym.name}': expected '${sym.returnType}', found 'str'`,
+            message: `type_mismatch in '${sym.name}': expected '${sym.returnType}', found 'str'`,
             hint: `Return a numeric value or update '${sym.name}' signature to '-> str'.`,
             docId: 'errors',
           });
         } else if ((sym.returnType === 'str' || sym.returnType === 'String') && /^\d+$/.test(cleanTrim)) {
           addDiag({
-            code: 'E0602',
+            code: 'type_mismatch',
             severity: 'error',
             line: k + 1,
             col: lines[k].indexOf(cleanTrim) + 1,
             endCol: lines[k].indexOf(cleanTrim) + cleanTrim.length + 1,
-            message: `Return type mismatch in '${sym.name}': expected '${sym.returnType}', found integer`,
-            hint: `Wrap the return value in quotes or update '${sym.name}' to return 'i64'.`,
+            message: `type_mismatch in '${sym.name}': expected '${sym.returnType}', found integer`,
+            hint: `Wrap the return value in quotes or update '${sym.name}' to return 'u64'.`,
             docId: 'errors',
           });
         }
@@ -943,20 +1071,18 @@ export function analyzeBlood(source: string): BloodAnalysis {
             const suggestedProvider =
               req === 'std.sys.Fs'
                 ? 'std.sys.MemFs'
-                : req === 'std.clock'
-                  ? 'std.clock.Fake'
-                  : req === 'std.http'
-                    ? 'http.Call.Loopback'
-                    : req;
+                : req === 'std.sys.Clock'
+                  ? 'std.sys.Clock.Fixed'
+                  : req;
             const col = (cm.index ?? 0) + 1;
             addDiag({
-              code: 'E0408',
+              code: 'service_wiring',
               severity: 'error',
               line: k + 1,
               col,
               endCol: col + cm[1].length,
-              message: `Service '${req}' required by '${callee.name}' is not provided in test "${sym.name}"`,
-              hint: `Wrap the call in \`provide { ${suggestedProvider} } { ... }\` to run deterministically without real I/O.`,
+              message: `this call needs \`${req}\` (not provided in test "${sym.name}")`,
+              hint: `Wrap the call in \`provide { ${suggestedProvider} } { ... }\` to test without real I/O.`,
               docId: 'provide',
               quickFix: {
                 label: `Wrap in provide { ${suggestedProvider} }`,
@@ -1021,10 +1147,14 @@ type BVal =
   | BVal[]
   | { __kind: 'enum'; variant: string; payload?: unknown }
   | { __kind: 'struct'; type: string; fields: Record<string, BVal> }
+  | { __kind: 'tuple'; items: BVal[] }
+  | { __kind: 'map'; entries: Array<[string, BVal]> }
+  | { __kind: 'set'; items: BVal[] }
   | { __kind: 'err'; error: string };
 
 interface RuntimeEnv {
   vars: Map<string, BVal>;
+  movedVars: Set<string>;
   parent?: RuntimeEnv;
   memFs: Record<string, string>;
   memEnv: Record<string, string>;
@@ -1040,9 +1170,25 @@ interface RuntimeEnv {
   depth: number;
 }
 
-function nextRandUnit(state: { seed: number }): number {
-  state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0;
-  return state.seed / 4294967296;
+function cloneBVal(v: BVal): BVal {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(cloneBVal);
+  if (v.__kind === 'tuple') return { __kind: 'tuple', items: v.items.map(cloneBVal) };
+  if (v.__kind === 'map') return { __kind: 'map', entries: v.entries.map(([k, val]) => [k, cloneBVal(val)]) };
+  if (v.__kind === 'set') return { __kind: 'set', items: v.items.map(cloneBVal) };
+  if (v.__kind === 'struct') {
+    const fields: Record<string, BVal> = {};
+    for (const [k, val] of Object.entries(v.fields)) fields[k] = cloneBVal(val);
+    return { __kind: 'struct', type: v.type, fields };
+  }
+  if (v.__kind === 'enum') {
+    return {
+      __kind: 'enum',
+      variant: v.variant,
+      payload: v.payload !== undefined ? cloneBVal(v.payload as BVal) : undefined,
+    };
+  }
+  return { ...v };
 }
 
 function snapshotVars(env: RuntimeEnv): Record<string, string> {
@@ -1065,8 +1211,16 @@ class ReturnSignal {
   constructor(public value: BVal) {}
 }
 
+class BreakSignal {
+  constructor(public value: BVal = null, public label?: string) {}
+}
+
+class ContinueSignal {
+  constructor(public args: BVal[] | null = null, public label?: string) {}
+}
+
 class FailSignal {
-  constructor(public error: string) {}
+  constructor(public error: string, public payload?: BVal) {}
 }
 
 interface ParsedFn {
@@ -1147,6 +1301,11 @@ function formatBVal(v: BVal): string {
   if (typeof v === 'string') return v;
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
   if (Array.isArray(v)) return `[${v.map(formatBVal).join(', ')}]`;
+  if (v.__kind === 'tuple') return `(${v.items.map(formatBVal).join(', ')})`;
+  if (v.__kind === 'map') {
+    return `{${v.entries.map(([k, val]) => `${k}: ${formatBVal(val)}`).join(', ')}}`;
+  }
+  if (v.__kind === 'set') return `{${v.items.map(formatBVal).join(', ')}}`;
   if (v.__kind === 'enum') {
     return v.payload !== undefined ? `.${v.variant}(${formatBVal(v.payload as BVal)})` : `.${v.variant}`;
   }
@@ -1156,6 +1315,153 @@ function formatBVal(v: BVal): string {
   }
   if (v.__kind === 'err') return `Err(${v.error})`;
   return String(v);
+}
+
+function isVarMoved(env: RuntimeEnv, name: string): boolean {
+  let cur: RuntimeEnv | undefined = env;
+  while (cur) {
+    if (cur.movedVars.has(name)) return true;
+    if (cur.vars.has(name)) return false;
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function markVarMoved(env: RuntimeEnv, name: string): void {
+  let cur: RuntimeEnv | undefined = env;
+  while (cur) {
+    if (cur.vars.has(name)) {
+      cur.movedVars.add(name);
+      return;
+    }
+    cur = cur.parent;
+  }
+}
+
+function isCopyVal(v: BVal | undefined): boolean {
+  if (v === null || v === undefined) return true;
+  if (typeof v === 'number' || typeof v === 'boolean') return true;
+  return false;
+}
+
+function matchPattern(
+  pattern: string,
+  targetVal: BVal,
+  env: RuntimeEnv,
+  fns: Map<string, ParsedFn>,
+  guardExpr?: string
+): { matched: boolean; bindings: Map<string, BVal> } {
+  const bindings = new Map<string, BVal>();
+  const pat = pattern.trim();
+
+  // OR-patterns: .A | .B
+  const orAlts = splitTopLevel(pat, '|');
+  if (orAlts.length > 1) {
+    for (const alt of orAlts) {
+      const res = matchPattern(alt, targetVal, env, fns, guardExpr);
+      if (res.matched) return res;
+    }
+    return { matched: false, bindings };
+  }
+
+  let matched = false;
+  if (pat === '_') {
+    matched = true;
+  } else {
+    const enumPat = pat.match(/^\.([A-Z][A-Za-z0-9_]*)(?:\(([^)]*)\))?$/);
+    const structPat = pat.match(/^([A-Z][A-Za-z0-9_]*)\s*\{([^}]*)\}$/);
+    const numRange = pat.match(/^(-?\d+)\.\.(=?)(-?\d+)$/);
+
+    if (enumPat && targetVal && typeof targetVal === 'object' && !Array.isArray(targetVal) && targetVal.__kind === 'enum') {
+      if (targetVal.variant === enumPat[1]) {
+        matched = true;
+        if (enumPat[2] !== undefined) {
+          const inner = enumPat[2].trim();
+          if (inner && inner !== '_' && inner !== '..' && targetVal.payload !== undefined) {
+            bindings.set(inner, targetVal.payload as BVal);
+          }
+        }
+      }
+    } else if (structPat) {
+      const typeName = structPat[1];
+      if (
+        (targetVal && typeof targetVal === 'object' && !Array.isArray(targetVal) && targetVal.__kind === 'struct' && targetVal.type === typeName) ||
+        (targetVal && typeof targetVal === 'object' && !Array.isArray(targetVal) && targetVal.__kind === 'err' && targetVal.error.startsWith(typeName))
+      ) {
+        matched = true;
+        const fieldsSpec = structPat[2].trim();
+        if (fieldsSpec && fieldsSpec !== '..' && targetVal.__kind === 'struct') {
+          for (const part of splitTopLevel(fieldsSpec, ',')) {
+            const p = part.trim();
+            if (!p || p === '..') continue;
+            const kv = p.match(/^([a-z_][A-Za-z0-9_]*)\s*:\s*(.+)$/);
+            if (kv && kv[1] in targetVal.fields) {
+              bindings.set(kv[2].trim(), targetVal.fields[kv[1]]);
+            } else if (/^[a-z_][A-Za-z0-9_]*$/.test(p) && p in targetVal.fields) {
+              bindings.set(p, targetVal.fields[p]);
+            }
+          }
+        }
+      }
+    } else if (numRange && typeof targetVal === 'number') {
+      const lo = Number(numRange[1]);
+      const hi = Number(numRange[3]);
+      matched = numRange[2] === '=' ? targetVal >= lo && targetVal <= hi : targetVal >= lo && targetVal < hi;
+    } else if (/^"[^"]*"$/.test(pat)) {
+      matched = typeof targetVal === 'string' && targetVal === pat.slice(1, -1);
+    } else if (pat === 'true' || pat === 'false') {
+      matched = targetVal === (pat === 'true');
+    } else if (/^-?\d+(?:\.\d+)?$/.test(pat)) {
+      matched = typeof targetVal === 'number' && targetVal === Number(pat);
+    } else if (/^[a-z_][A-Za-z0-9_]*$/.test(pat)) {
+      matched = true;
+      bindings.set(pat, targetVal);
+    } else {
+      matched = formatBVal(targetVal) === pat.replace(/^"|"$/g, '');
+    }
+  }
+
+  if (matched && guardExpr) {
+    const guardEnv: RuntimeEnv = {
+      ...env,
+      vars: new Map([...env.vars, ...bindings]),
+      movedVars: new Set(),
+      parent: env,
+    };
+    matched = Boolean(evalExpr(guardExpr, guardEnv, fns));
+  }
+
+  return { matched, bindings };
+}
+
+function invokeParsedFn(fn: ParsedFn, args: BVal[], env: RuntimeEnv, fns: Map<string, ParsedFn>): BVal {
+  if (env.depth > 32) throw new FailSignal('StackOverflow: recursion depth exceeded');
+  const localEnv: RuntimeEnv = {
+    vars: new Map(),
+    movedVars: new Set(),
+    parent: undefined,
+    memFs: env.memFs,
+    memEnv: env.memEnv,
+    mockHttp: env.mockHttp,
+    provided: env.provided,
+    clockMs: env.clockMs,
+    randState: env.randState,
+    stdout: env.stdout,
+    stderr: env.stderr,
+    events: env.events,
+    trace: env.trace,
+    scopeName: `${fn.name}()`,
+    depth: env.depth + 1,
+  };
+  fn.params.forEach((p, idx) => {
+    localEnv.vars.set(p, args[idx] ?? null);
+  });
+  try {
+    return execBlock(fn.body, localEnv, fns, fn.bodyStartLine);
+  } catch (sig) {
+    if (sig instanceof ReturnSignal) return sig.value;
+    throw sig;
+  }
 }
 
 function evalStringLiteral(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): string {
@@ -1193,9 +1499,124 @@ function evalStringLiteral(raw: string, env: RuntimeEnv, fns: Map<string, Parsed
   return out;
 }
 
+function parseInlineIfExpr(s: string): { cond: string; thenExpr: string; elseExpr: string } | null {
+  if (!/^if\s+/.test(s)) return null;
+  let inStr: string | null = null;
+  let escaped = false;
+  let parenDepth = 0;
+  let braceDepth = 0;
+  let thenOpen = -1;
+  let thenClose = -1;
+  let elseOpen = -1;
+  let elseClose = -1;
+
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === inStr) {
+        inStr = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inStr = ch;
+      continue;
+    }
+    if (ch === '(') parenDepth++;
+    else if (ch === ')' && parenDepth > 0) parenDepth--;
+    else if (ch === '{' && parenDepth === 0) {
+      if (thenOpen === -1) {
+        thenOpen = i;
+        braceDepth = 1;
+      } else if (thenClose === -1) {
+        braceDepth++;
+      } else if (elseOpen === -1) {
+        elseOpen = i;
+        braceDepth = 1;
+      } else {
+        braceDepth++;
+      }
+    } else if (ch === '}' && parenDepth === 0 && braceDepth > 0) {
+      braceDepth--;
+      if (braceDepth === 0) {
+        if (thenClose === -1) thenClose = i;
+        else if (elseClose === -1) {
+          elseClose = i;
+          break;
+        }
+      }
+    }
+  }
+
+  if (thenOpen === -1 || thenClose === -1 || elseOpen === -1 || elseClose === -1) return null;
+  if (elseClose !== s.length - 1) return null;
+  const between = s.slice(thenClose + 1, elseOpen).trim();
+  if (between !== 'else') return null;
+
+  const cond = s.slice(2, thenOpen).trim();
+  const thenExpr = s.slice(thenOpen + 1, thenClose).trim();
+  const elseExpr = s.slice(elseOpen + 1, elseClose).trim();
+  if (!cond) return null;
+  return { cond, thenExpr, elseExpr };
+}
+
 function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVal {
   const s = raw.trim();
   if (!s) return null;
+
+  // Inline if / else expression with balanced braces: `if cond { a } else { b }`
+  // Must run before `??`, `?`, logical, and comparison operators so conditions
+  // like `if n > 100 { fail TooBig { n } } else { n }` aren't split at `>`.
+  const inlineIf = parseInlineIfExpr(s);
+  if (inlineIf) {
+    const condStr = inlineIf.cond;
+    const isCheck = condStr.match(/^(.+?)\s+is\s+(\.[A-Z][A-Za-z0-9_]*(?:\([^)]*\))?)$/);
+    if (isCheck) {
+      const target = evalExpr(isCheck[1], env, fns);
+      const mp = matchPattern(isCheck[2], target, env, fns);
+      if (mp.matched) {
+        const subEnv: RuntimeEnv = { ...env, vars: new Map(mp.bindings), movedVars: new Set(), parent: env };
+        return evalExpr(inlineIf.thenExpr, subEnv, fns);
+      }
+      return evalExpr(inlineIf.elseExpr, env, fns);
+    }
+    return Boolean(evalExpr(condStr, env, fns))
+      ? evalExpr(inlineIf.thenExpr, env, fns)
+      : evalExpr(inlineIf.elseExpr, env, fns);
+  }
+
+  // Inline `try { ... } catch { ... }` expression
+  const inlineTry = s.match(/^try\s*\{([\s\S]*)\}\s*catch\s*\{([\s\S]*)\}$/);
+  if (inlineTry) {
+    try {
+      const tryLines = inlineTry[1]
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      return execBlock(tryLines, env, fns, 1);
+    } catch (sig) {
+      if (sig instanceof FailSignal) {
+        const errVal: BVal = sig.payload ?? { __kind: 'err', error: sig.error };
+        const catchLines = inlineTry[2]
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        return evalMatchBlock(errVal, catchLines, env, fns, 1);
+      }
+      throw sig;
+    }
+  }
+
+  // Inline `fail <expr>` expression (e.g. inside `if cond { fail Err { ... } } else { val }`)
+  const failExprMatch = s.match(/^fail\s+([\s\S]+)$/);
+  if (failExprMatch) {
+    const errVal = evalExpr(failExprMatch[1], env, fns);
+    throw new FailSignal(formatBVal(errVal), errVal);
+  }
 
   // Null-coalescing / fallback operator `??`
   const nullishParts = splitTopLevel(s, '??');
@@ -1225,10 +1646,16 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
   const andParts = splitTopLevel(s, '&&');
   if (andParts.length > 1) return andParts.every((p) => Boolean(evalExpr(p, env, fns)));
 
-  // Equality / comparison
+  // Equality / comparison (skip `<` / `>` inside generic calls like `Vec.new<u64>()`)
   for (const op of ['==', '!=', '<=', '>=', '<', '>']) {
     const parts = splitTopLevel(s, op);
     if (parts.length === 2 && parts[0] && parts[1]) {
+      if (op === '<' && /[A-Za-z_][A-Za-z0-9_.]*$/.test(parts[0]) && /^[A-Za-z_][A-Za-z0-9_.,:\s]*>\s*\(/.test(parts[1])) {
+        continue;
+      }
+      if (op === '>' && /[A-Za-z_][A-Za-z0-9_.]*<[^<>()=]+$/.test(parts[0]) && /^\s*\(/.test(parts[1])) {
+        continue;
+      }
       const l = evalExpr(parts[0], env, fns);
       const r = evalExpr(parts[1], env, fns);
       if (op === '==') return JSON.stringify(l) === JSON.stringify(r);
@@ -1238,6 +1665,29 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
       if (op === '<') return Number(l) < Number(r);
       if (op === '>') return Number(l) > Number(r);
     }
+  }
+
+  // Strip leading call-site `mut ` / `move ` markers when used as bare arg expression
+  if (/^(?:mut|move)\s+/.test(s)) {
+    const rest = s.replace(/^(?:mut|move)\s+/, '').trim();
+    return evalExpr(rest, env, fns);
+  }
+
+  // `x is .Variant(v)` standalone boolean test
+  const isExpr = s.match(/^(.+?)\s+is\s+(\.[A-Z][A-Za-z0-9_]*(?:\([^)]*\))?)$/);
+  if (isExpr && !s.startsWith('if ')) {
+    const target = evalExpr(isExpr[1], env, fns);
+    return matchPattern(isExpr[2], target, env, fns).matched;
+  }
+
+  // Inline `as` cast: `x as i64`, `x as f64`, `x as u64`, `x as u8`
+  const asMatch = s.match(/^(.+?)\s+as\s+(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64)$/);
+  if (asMatch) {
+    const val = Number(evalExpr(asMatch[1], env, fns));
+    const targetType = asMatch[2];
+    if (targetType === 'f32' || targetType === 'f64') return val;
+    if (targetType.startsWith('u')) return Math.max(0, Math.trunc(val));
+    return Math.trunc(val);
   }
 
   // Addition / Subtraction (avoid leading unary minus or scientific)
@@ -1271,10 +1721,12 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
   }
   const modParts = splitTopLevel(s, '%');
   if (modParts.length === 2 && modParts[0] && modParts[1]) {
-    return Number(evalExpr(modParts[0], env, fns)) % Number(evalExpr(modParts[1], env, fns));
+    const denom = Number(evalExpr(modParts[1], env, fns));
+    if (denom === 0) throw new FailSignal('DivisionByZero');
+    return Number(evalExpr(modParts[0], env, fns)) % denom;
   }
 
-  // Parenthesized expr
+  // Parenthesized expression OR Tuple literal `(a, b)`
   if (s.startsWith('(') && s.endsWith(')')) {
     let depth = 0;
     let wrapsAll = true;
@@ -1286,11 +1738,22 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
         break;
       }
     }
-    if (wrapsAll) return evalExpr(s.slice(1, -1), env, fns);
+    if (wrapsAll) {
+      const inner = s.slice(1, -1).trim();
+      if (!inner) return null;
+      const tupParts = splitTopLevel(inner, ',');
+      if (tupParts.length > 1) {
+        return { __kind: 'tuple', items: tupParts.map((p) => evalExpr(p, env, fns)) };
+      }
+      return evalExpr(inner, env, fns);
+    }
   }
 
-  // Unary !
+  // Unary ! and unary -
   if (s.startsWith('!')) return !evalExpr(s.slice(1), env, fns);
+  if (s.startsWith('-') && s.length > 1 && !/^-?\d+(?:\.\d+)?(?:u\d+|i\d+|f\d+)?$/.test(s)) {
+    return -Number(evalExpr(s.slice(1), env, fns));
+  }
 
   // String literal
   if (s.startsWith('"') && s.endsWith('"') && s.length >= 2) {
@@ -1311,12 +1774,12 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
     return splitTopLevel(inner, ',').map((item) => evalExpr(item, env, fns));
   }
 
-  // Enum variant literal (.Queued, .Failed(code: 42), .Failed(42))
-  const enumCall = s.match(/^\.([A-Z][A-Za-z0-9_]*)(?:\((.*)\))?$/);
+  // Enum variant literal (.Queued, .Failed(code: 42), Option.Some(42), Option.None, Result.Ok(1))
+  const enumCall = s.match(/^(?:Option\.(Some|None)|Result\.(Ok|Err)|\.([A-Z][A-Za-z0-9_]*))(?:\((.*)\))?$/);
   if (enumCall) {
-    const variant = enumCall[1];
-    if (enumCall[2] !== undefined) {
-      const argStr = enumCall[2].trim();
+    const variant = enumCall[1] || enumCall[2] || enumCall[3];
+    if (enumCall[4] !== undefined) {
+      const argStr = enumCall[4].trim();
       const named = argStr.match(/^[a-z_][A-Za-z0-9_]*\s*:\s*(.+)$/);
       const payload = evalExpr(named ? named[1] : argStr, env, fns);
       return { __kind: 'enum', variant, payload };
@@ -1324,13 +1787,24 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
     return { __kind: 'enum', variant };
   }
 
-  // Struct instantiation (User { id: 42, name: "Ada" })
+  // Struct instantiation with optional update syntax (`Point { x: 10, ..old }`)
   const structLit = s.match(/^([A-Z][A-Za-z0-9_]*)\s*\{([\s\S]*)\}$/);
   if (structLit) {
     const fields: Record<string, BVal> = {};
     const body = structLit[2].trim();
     if (body) {
-      for (const entry of splitTopLevel(body, ',')) {
+      const entries = splitTopLevel(body, ',');
+      // First apply any `..base` spread so explicit fields override cleanly
+      for (const entry of entries) {
+        if (entry.startsWith('..')) {
+          const baseVal = evalExpr(entry.slice(2).trim(), env, fns);
+          if (baseVal && typeof baseVal === 'object' && !Array.isArray(baseVal) && baseVal.__kind === 'struct') {
+            for (const [k, v] of Object.entries(baseVal.fields)) fields[k] = cloneBVal(v);
+          }
+        }
+      }
+      for (const entry of entries) {
+        if (entry.startsWith('..')) continue;
         const kv = entry.match(/^([a-z_][A-Za-z0-9_]*)\s*:\s*([\s\S]+)$/);
         if (kv) fields[kv[1]] = evalExpr(kv[2], env, fns);
         else if (/^[a-z_][A-Za-z0-9_]*$/.test(entry)) {
@@ -1349,13 +1823,13 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
     const argsRaw = strLitMethod[3].trim();
     const args = argsRaw ? splitTopLevel(argsRaw, ',').map((a) => evalExpr(a, env, fns)) : [];
     if (methodName === 'trim') return receiver.trim();
-    if (methodName === 'to_upper') return receiver.toUpperCase();
-    if (methodName === 'to_lower') return receiver.toLowerCase();
     if (methodName === 'len') return receiver.length;
     if (methodName === 'contains') return receiver.includes(String(args[0] ?? ''));
     if (methodName === 'starts_with') return receiver.startsWith(String(args[0] ?? ''));
     if (methodName === 'ends_with') return receiver.endsWith(String(args[0] ?? ''));
     if (methodName === 'split') return receiver.split(String(args[0] ?? ''));
+    if (methodName === 'chars') return Array.from(receiver);
+    if (methodName === 'clone') return receiver;
     if (methodName === 'replace') {
       const from = String(args[0] ?? '');
       const to = String(args[1] ?? '');
@@ -1363,21 +1837,67 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
     }
   }
 
-  // Function call
-  const callMatch = s.match(/^([A-Za-z_][A-Za-z0-9_.]*)\s*\(([\s\S]*)\)$/);
+  // Function call (allows optional generic args like `Vec.new<u64>()`)
+  const callMatch = s.match(/^([A-Za-z_][A-Za-z0-9_.]*)(?:<[^>]*>)?\s*\(([\s\S]*)\)$/);
   if (callMatch) {
     const name = callMatch[1];
     const argsRaw = callMatch[2].trim();
-    const args = argsRaw ? splitTopLevel(argsRaw, ',').map((a) => evalExpr(a, env, fns)) : [];
+    const rawArgList = argsRaw ? splitTopLevel(argsRaw, ',') : [];
 
-    // Built-in functions
-    if (name === 'println' || name === 'println_str' || name === 'println_int') {
-      env.stdout.push(args.map(formatBVal).join(' '));
+    // `dbg(expr)` prints to stderr and returns the value (matches real Blood)
+    if (name === 'dbg') {
+      const exprText = rawArgList[0] ?? '';
+      const val = evalExpr(exprText, env, fns);
+      const line = `[dbg] ${exprText} = ${formatBVal(val)}`;
+      env.stderr.push(line);
+      env.stdout.push(line);
+      return val;
+    }
+
+    // Track call-site `move x` ownership transfer on non-Copy values
+    const args = rawArgList.map((a) => {
+      const moveMatch = a.trim().match(/^move\s+([a-z_][A-Za-z0-9_]*)$/);
+      const val = evalExpr(a, env, fns);
+      if (moveMatch && !isCopyVal(val)) {
+        markVarMoved(env, moveMatch[1]);
+      }
+      return val;
+    });
+
+    // Real Blood collection constructors (dot-paths, never ::)
+    if (name === 'Vec.new' || name === 'Vec.new_linear') return [];
+    if (name === 'Map.new') return { __kind: 'map', entries: [] };
+    if (name === 'Set.new') return { __kind: 'set', items: [] };
+
+    // Real std.text helpers
+    if (name === 'std.text.show') return formatBVal(args[0] ?? null);
+    if (name === 'std.text.join') {
+      const arr = Array.isArray(args[0]) ? args[0] : [];
+      const sep = String(args[1] ?? '');
+      return arr.map(formatBVal).join(sep);
+    }
+
+    // Real Blood standard output function
+    if (name === 'std.sys.Stdio.write_out') {
+      const text = args.map(formatBVal).join('');
+      const hasTrailingNewline = text.endsWith('\n');
+      const parts = text.split('\n');
+      if (hasTrailingNewline && parts.length > 1) {
+        parts.pop();
+      }
+      const envAny = env as unknown as { __openStdoutLine?: boolean };
+      parts.forEach((part, idx) => {
+        if (idx === 0 && envAny.__openStdoutLine && env.stdout.length > 0) {
+          env.stdout[env.stdout.length - 1] += part;
+        } else {
+          env.stdout.push(part);
+        }
+      });
+      envAny.__openStdoutLine = !hasTrailingNewline && text.length > 0;
       return null;
     }
-    if (name === 'print') {
-      env.stdout.push(args.map(formatBVal).join(''));
-      return null;
+    if (name === 'println' || name === 'println_str' || name === 'println_int' || name === 'print') {
+      throw new FailSignal(`unbound_name: ${name}`);
     }
     if (name === 'std.sys.Fs.read_text' || name === 'std.sys.read_text') {
       const path = String(args[0] ?? '');
@@ -1388,12 +1908,12 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
           kind: 'fs',
           op: 'read_text',
           target: path,
-          result: 'FsError (not found)',
+          result: 'std.sys.IoError (not found)',
           status: 'miss',
           provider,
           scope: env.scopeName,
         });
-        throw new FailSignal(`FsError: file not found '${path}'`);
+        throw new FailSignal(`std.sys.IoError: file not found '${path}'`);
       }
       env.events.push({
         id: env.events.length + 1,
@@ -1439,184 +1959,32 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
       });
       return exists;
     }
-    if (name === 'std.num.parse_u64' || name === 'std.num.parse_i64' || name === 'std.num.parse_i32') {
-      const rawStr = String(args[0] ?? '').trim();
-      if (!/^-?\d+$/.test(rawStr)) {
-        throw new FailSignal(`ParseError: cannot parse '${rawStr}' as integer`);
-      }
-      return parseInt(rawStr, 10);
-    }
-    if (name === 'std.clock.now_ms') {
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'clock',
-        op: 'now_ms',
-        target: 'clock',
-        result: `${env.clockMs}ms`,
-        status: 'ok',
-        provider: env.provided.has('std.clock.Fake') ? 'FakeClock' : 'SystemClock',
-        scope: env.scopeName,
-      });
-      return env.clockMs;
-    }
-    if (name === 'std.clock.Fake.set') {
-      env.clockMs = Number(args[0] ?? 0);
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'clock',
-        op: 'Fake.set',
-        target: 'clock',
-        result: `${env.clockMs}ms`,
-        status: 'ok',
-        provider: 'FakeClock',
-        scope: env.scopeName,
-      });
-      return null;
-    }
-    if (name === 'std.http.get') {
-      const url = String(args[0] ?? '');
-      if (env.provided.has('http.Call.Loopback') || env.provided.has('std.http.Loopback')) {
-        const body =
-          url in env.mockHttp
-            ? env.mockHttp[url]
-            : `{ "status": 200, "url": "${url}", "mode": "loopback" }`;
-        env.events.push({
-          id: env.events.length + 1,
-          kind: 'http',
-          op: 'GET',
-          target: url,
-          result: body,
-          status: 'ok',
-          provider: 'Loopback',
-          scope: env.scopeName,
-        });
-        return body;
-      }
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'http',
-        op: 'GET',
-        target: url,
-        result: 'HttpError (no provider)',
-        status: 'error',
-        provider: 'none',
-        scope: env.scopeName,
-      });
-      throw new FailSignal(`HttpError: no HTTP provider for '${url}'`);
-    }
-    if (name === 'std.env.get') {
-      const key = String(args[0] ?? '');
-      const provider = env.provided.has('std.env.MemEnv') ? 'MemEnv' : 'Env';
-      if (!(key in env.memEnv)) {
-        env.events.push({
-          id: env.events.length + 1,
-          kind: 'env',
-          op: 'get',
-          target: key,
-          result: 'EnvError (unset)',
-          status: 'miss',
-          provider,
-          scope: env.scopeName,
-        });
-        throw new FailSignal(`EnvError: variable '${key}' is not set`);
-      }
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'env',
-        op: 'get',
-        target: key,
-        result: JSON.stringify(env.memEnv[key]),
-        status: 'ok',
-        provider,
-        scope: env.scopeName,
-      });
-      return env.memEnv[key];
-    }
-    if (name === 'std.env.set') {
-      const key = String(args[0] ?? '');
-      const val = String(args[1] ?? '');
-      const provider = env.provided.has('std.env.MemEnv') ? 'MemEnv' : 'Env';
-      env.memEnv[key] = val;
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'env',
-        op: 'set',
-        target: key,
-        result: JSON.stringify(val),
-        status: 'ok',
-        provider,
-        scope: env.scopeName,
-      });
-      return null;
-    }
-    if (name === 'std.rand.Seeded.seed') {
-      const seedVal = Math.abs(Math.floor(Number(args[0] ?? 1))) >>> 0;
-      env.randState.seed = seedVal || 1;
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'rand',
-        op: 'Seeded.seed',
-        target: 'rng',
-        result: `seed=${env.randState.seed}`,
-        status: 'ok',
-        provider: 'Seeded',
-        scope: env.scopeName,
-      });
-      return null;
-    }
-    if (name === 'std.rand.next') {
-      const val = Number(nextRandUnit(env.randState).toFixed(4));
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'rand',
-        op: 'next',
-        target: 'rng',
-        result: String(val),
-        status: 'ok',
-        provider: env.provided.has('std.rand.Seeded') ? 'Seeded' : 'SystemRng',
-        scope: env.scopeName,
-      });
-      return val;
-    }
-    if (name === 'std.rand.int') {
-      const hasRange = args.length >= 2;
-      const lo = hasRange ? Math.floor(Number(args[0] ?? 0)) : 0;
-      const hi = hasRange ? Math.floor(Number(args[1] ?? 1)) : Math.max(1, Math.floor(Number(args[0] ?? 1)));
-      const span = Math.max(1, hi - lo);
-      const val = lo + Math.floor(nextRandUnit(env.randState) * span);
-      env.events.push({
-        id: env.events.length + 1,
-        kind: 'rand',
-        op: 'int',
-        target: hasRange ? `${lo}..${hi}` : `0..${hi}`,
-        result: String(val),
-        status: 'ok',
-        provider: env.provided.has('std.rand.Seeded') ? 'Seeded' : 'SystemRng',
-        scope: env.scopeName,
-      });
-      return val;
-    }
     if (name === 'len') {
       const target = args[0];
       if (typeof target === 'string' || Array.isArray(target)) return target.length;
+      if (target && typeof target === 'object' && target.__kind === 'map') return target.entries.length;
+      if (target && typeof target === 'object' && target.__kind === 'set') return target.items.length;
       return 0;
     }
 
-    // Method call on variable (e.g., text.trim(), text.split(","), items.join("-"), items.pop())
+    // Method call on variable or receiver (e.g., text.trim(), vec.push(x), map.insert(k, v), user.greet())
     const dotIdx = name.lastIndexOf('.');
     if (dotIdx !== -1) {
       const receiverName = name.slice(0, dotIdx);
       const methodName = name.slice(dotIdx + 1);
       const receiver = evalExpr(receiverName, env, fns);
+
+      if (methodName === 'clone') return cloneBVal(receiver);
+
       if (typeof receiver === 'string') {
         if (methodName === 'trim') return receiver.trim();
-        if (methodName === 'to_upper') return receiver.toUpperCase();
-        if (methodName === 'to_lower') return receiver.toLowerCase();
         if (methodName === 'len') return receiver.length;
+        if (methodName === 'is_empty') return receiver.length === 0;
         if (methodName === 'contains') return receiver.includes(String(args[0] ?? ''));
         if (methodName === 'starts_with') return receiver.startsWith(String(args[0] ?? ''));
         if (methodName === 'ends_with') return receiver.endsWith(String(args[0] ?? ''));
         if (methodName === 'split') return receiver.split(String(args[0] ?? ''));
+        if (methodName === 'chars') return Array.from(receiver);
         if (methodName === 'replace') {
           const from = String(args[0] ?? '');
           const to = String(args[1] ?? '');
@@ -1625,68 +1993,136 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
       }
       if (Array.isArray(receiver)) {
         if (methodName === 'len') return receiver.length;
+        if (methodName === 'is_empty') return receiver.length === 0;
         if (methodName === 'contains') return receiver.some((v) => formatBVal(v) === formatBVal(args[0]));
         if (methodName === 'push') {
           receiver.push(args[0]);
           return null;
         }
         if (methodName === 'pop') {
-          return receiver.length > 0 ? receiver.pop() ?? null : null;
+          return receiver.length > 0 ? { __kind: 'enum', variant: 'Some', payload: receiver.pop() } : { __kind: 'enum', variant: 'None' };
+        }
+        if (methodName === 'get' || methodName === 'get_cloned' || methodName === 'get_view') {
+          const idx = Number(args[0] ?? -1);
+          if (idx >= 0 && idx < receiver.length) {
+            return { __kind: 'enum', variant: 'Some', payload: cloneBVal(receiver[idx]) };
+          }
+          return { __kind: 'enum', variant: 'None' };
+        }
+        if (methodName === 'clear') {
+          receiver.length = 0;
+          return null;
         }
         if (methodName === 'join') {
           return receiver.map(formatBVal).join(String(args[0] ?? ','));
         }
       }
+      if (receiver && typeof receiver === 'object' && !Array.isArray(receiver) && receiver.__kind === 'map') {
+        if (methodName === 'len') return receiver.entries.length;
+        if (methodName === 'is_empty') return receiver.entries.length === 0;
+        if (methodName === 'insert') {
+          const k = formatBVal(args[0] ?? null);
+          const idx = receiver.entries.findIndex(([ek]) => ek === k);
+          if (idx >= 0) receiver.entries[idx][1] = args[1] ?? null;
+          else receiver.entries.push([k, args[1] ?? null]);
+          return null;
+        }
+        if (methodName === 'get' || methodName === 'get_cloned' || methodName === 'lookup') {
+          const k = formatBVal(args[0] ?? null);
+          const found = receiver.entries.find(([ek]) => ek === k);
+          return found ? { __kind: 'enum', variant: 'Some', payload: cloneBVal(found[1]) } : { __kind: 'enum', variant: 'None' };
+        }
+        if (methodName === 'contains' || methodName === 'contains_key') {
+          const k = formatBVal(args[0] ?? null);
+          return receiver.entries.some(([ek]) => ek === k);
+        }
+        if (methodName === 'remove') {
+          const k = formatBVal(args[0] ?? null);
+          const idx = receiver.entries.findIndex(([ek]) => ek === k);
+          if (idx >= 0) {
+            const [removed] = receiver.entries.splice(idx, 1);
+            return { __kind: 'enum', variant: 'Some', payload: removed[1] };
+          }
+          return { __kind: 'enum', variant: 'None' };
+        }
+        if (methodName === 'keys') return receiver.entries.map(([k]) => k);
+        if (methodName === 'values') return receiver.entries.map(([, v]) => v);
+      }
+      if (receiver && typeof receiver === 'object' && !Array.isArray(receiver) && receiver.__kind === 'set') {
+        if (methodName === 'len') return receiver.items.length;
+        if (methodName === 'is_empty') return receiver.items.length === 0;
+        if (methodName === 'insert') {
+          const k = formatBVal(args[0] ?? null);
+          if (!receiver.items.some((v) => formatBVal(v) === k)) {
+            receiver.items.push(args[0] ?? null);
+            return true;
+          }
+          return false;
+        }
+        if (methodName === 'contains') {
+          const k = formatBVal(args[0] ?? null);
+          return receiver.items.some((v) => formatBVal(v) === k);
+        }
+        if (methodName === 'remove') {
+          const k = formatBVal(args[0] ?? null);
+          const idx = receiver.items.findIndex((v) => formatBVal(v) === k);
+          if (idx >= 0) {
+            receiver.items.splice(idx, 1);
+            return true;
+          }
+          return false;
+        }
+      }
+      // User-defined method `fn Type.method(self, ...)`
+      if (receiver && typeof receiver === 'object' && !Array.isArray(receiver) && receiver.__kind === 'struct') {
+        const methodFn = fns.get(`${receiver.type}.${methodName}`);
+        if (methodFn) {
+          return invokeParsedFn(methodFn, [receiver, ...args], env, fns);
+        }
+      }
+      if (receiver && typeof receiver === 'object' && !Array.isArray(receiver) && receiver.__kind === 'enum') {
+        for (const [k, fnObj] of fns.entries()) {
+          if (k.endsWith(`.${methodName}`)) {
+            return invokeParsedFn(fnObj, [receiver, ...args], env, fns);
+          }
+        }
+      }
     }
 
-    // User-defined function
+    // User-defined function (including associated `Type.func(...)`)
     const fn = fns.get(name);
     if (fn) {
-      if (env.depth > 32) throw new FailSignal('StackOverflow: recursion depth exceeded');
-      const localEnv: RuntimeEnv = {
-        vars: new Map(),
-        parent: undefined,
-        memFs: env.memFs,
-        memEnv: env.memEnv,
-        mockHttp: env.mockHttp,
-        provided: env.provided,
-        clockMs: env.clockMs,
-        randState: env.randState,
-        stdout: env.stdout,
-        stderr: env.stderr,
-        events: env.events,
-        trace: env.trace,
-        scopeName: `${fn.name}()`,
-        depth: env.depth + 1,
-      };
-      fn.params.forEach((p, idx) => {
-        localEnv.vars.set(p, args[idx] ?? null);
-      });
-      try {
-        return execBlock(fn.body, localEnv, fns, fn.bodyStartLine);
-      } catch (sig) {
-        if (sig instanceof ReturnSignal) return sig.value;
-        throw sig;
-      }
+      return invokeParsedFn(fn, args, env, fns);
     }
   }
 
-  // Indexing (arr[0])
+  // Indexing (arr[0] or map[k])
   const idxMatch = s.match(/^([A-Za-z_][A-Za-z0-9_]*)\[(.+)\]$/);
   if (idxMatch) {
     const arr = getVar(env, idxMatch[1]);
-    const idx = Number(evalExpr(idxMatch[2], env, fns));
-    if (Array.isArray(arr)) return arr[idx] ?? null;
-    if (typeof arr === 'string') return arr[idx] ?? '';
+    const idxVal = evalExpr(idxMatch[2], env, fns);
+    if (Array.isArray(arr)) {
+      const idx = Number(idxVal);
+      if (idx < 0 || idx >= arr.length) throw new FailSignal(`bounds_check: index ${idx} out of range (len ${arr.length})`);
+      return arr[idx] ?? null;
+    }
+    if (typeof arr === 'string') return arr[Number(idxVal)] ?? '';
+    if (arr && typeof arr === 'object' && arr.__kind === 'map') {
+      const k = formatBVal(idxVal);
+      const found = arr.entries.find(([ek]) => ek === k);
+      return found ? found[1] : null;
+    }
   }
 
-  // Field access (user.name)
+  // Field & tuple access (user.name, pair.0)
   if (s.includes('.') && /^[A-Za-z_][A-Za-z0-9_.]*$/.test(s)) {
     const parts = s.split('.');
     let cur: BVal | undefined = getVar(env, parts[0]);
     for (let i = 1; i < parts.length; i++) {
       if (cur && typeof cur === 'object' && !Array.isArray(cur) && cur.__kind === 'struct') {
         cur = cur.fields[parts[i]];
+      } else if (cur && typeof cur === 'object' && !Array.isArray(cur) && cur.__kind === 'tuple' && /^\d+$/.test(parts[i])) {
+        cur = cur.items[Number(parts[i])];
       } else {
         cur = undefined;
       }
@@ -1694,8 +2130,11 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
     if (cur !== undefined) return cur;
   }
 
-  // Variable lookup
+  // Variable lookup (detects use_after_move for non-Copy values!)
   if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s)) {
+    if (isVarMoved(env, s)) {
+      throw new FailSignal(`use_after_move: '${s}' was moved by an earlier call`);
+    }
     const val = getVar(env, s);
     if (val !== undefined) return val;
   }
@@ -1703,31 +2142,52 @@ function evalExpr(raw: string, env: RuntimeEnv, fns: Map<string, ParsedFn>): BVa
   return null;
 }
 
-function evalMatchBlock(targetVal: BVal, blockLines: string[], env: RuntimeEnv, fns: Map<string, ParsedFn>): BVal {
-  for (const raw of blockLines) {
-    const line = stripCommentsAndStrings(raw) !== raw ? raw.trim() : raw.trim();
-    if (!line || line.startsWith('//')) continue;
+function evalMatchBlock(
+  targetVal: BVal,
+  blockLines: string[],
+  env: RuntimeEnv,
+  fns: Map<string, ParsedFn>,
+  baseLine = 1
+): BVal {
+  let i = 0;
+  while (i < blockLines.length) {
+    const raw = blockLines[i];
+    const line = raw.trim();
+    if (!line || line.startsWith('//')) {
+      i++;
+      continue;
+    }
     const arrowIdx = line.indexOf('=>');
-    if (arrowIdx === -1) continue;
-    const pattern = line.slice(0, arrowIdx).trim();
-    const rhs = line.slice(arrowIdx + 2).trim().replace(/,$/, '');
-
-    if (pattern === '_') {
-      return evalExpr(rhs, env, fns);
+    if (arrowIdx === -1) {
+      i++;
+      continue;
     }
+    const leftSide = line.slice(0, arrowIdx).trim();
+    const rhs = line.slice(arrowIdx + 2).trim();
 
-    const enumPat = pattern.match(/^\.([A-Z][A-Za-z0-9_]*)(?:\(([a-z_][A-Za-z0-9_]*)\))?$/);
-    if (enumPat && targetVal && typeof targetVal === 'object' && !Array.isArray(targetVal) && targetVal.__kind === 'enum') {
-      if (targetVal.variant === enumPat[1]) {
-        const armEnv: RuntimeEnv = { ...env, vars: new Map(env.vars), parent: env };
-        if (enumPat[2] && targetVal.payload !== undefined) {
-          armEnv.vars.set(enumPat[2], targetVal.payload as BVal);
-        }
-        return evalExpr(rhs, armEnv, fns);
+    // Split optional match guard `pattern if cond`
+    const guardMatch = leftSide.match(/^(.+?)\s+if\s+(.+)$/);
+    const pattern = guardMatch ? guardMatch[1].trim() : leftSide;
+    const guardExpr = guardMatch ? guardMatch[2].trim() : undefined;
+
+    const isBlockArm = rhs === '{';
+    const armEnd = isBlockArm ? findBlockEndLine(blockLines, i) : i;
+
+    const res = matchPattern(pattern, targetVal, env, fns, guardExpr);
+    if (res.matched) {
+      const armEnv: RuntimeEnv = {
+        ...env,
+        vars: new Map([...env.vars, ...res.bindings]),
+        movedVars: new Set(),
+        parent: env,
+      };
+      if (isBlockArm) {
+        return execBlock(blockLines.slice(i + 1, armEnd), armEnv, fns, baseLine + i + 1);
       }
-    } else if (formatBVal(targetVal) === pattern.replace(/^"|"$/g, '')) {
-      return evalExpr(rhs, env, fns);
+      const cleaned = rhs.replace(/,$/, '').trim();
+      return evalExpr(cleaned, armEnv, fns);
     }
+    i = armEnd + 1;
   }
   return null;
 }
@@ -1735,209 +2195,503 @@ function evalMatchBlock(targetVal: BVal, blockLines: string[], env: RuntimeEnv, 
 function execBlock(lines: string[], env: RuntimeEnv, fns: Map<string, ParsedFn>, baseLine = 1): BVal {
   let lastVal: BVal = null;
   let i = 0;
+  const defers: Array<{ stmt: string; onErrorOnly: boolean }> = [];
+  let failed = false;
 
-  while (i < lines.length) {
-    const raw = lines[i];
-    const line = raw.trim();
-    if (!line || line.startsWith('//')) {
-      i++;
-      continue;
+  const runDefers = () => {
+    for (let d = defers.length - 1; d >= 0; d--) {
+      if (defers[d].onErrorOnly && !failed) continue;
+      evalExpr(defers[d].stmt, env, fns);
     }
+  };
 
-    // Record step-through execution trace frame (capped at 200 steps)
-    if (env.trace.length < 200 && line !== '}') {
-      env.trace.push({
-        step: env.trace.length + 1,
-        line: baseLine + i,
-        code: line,
-        scope: env.scopeName,
-        depth: env.depth,
-        provided: Array.from(env.provided),
-        vars: snapshotVars(env),
-        stdoutCount: env.stdout.length,
-      });
-    }
-
-    // provide { ... } { ... }
-    const provideMatch = line.match(/^provide\s*\{([^}]*)\}\s*\{$/);
-    if (provideMatch) {
-      const end = findBlockEndLine(lines, i);
-      const nextProvided = new Set(env.provided);
-      for (const p of parseList(provideMatch[1])) nextProvided.add(p);
-      const scopedEnv: RuntimeEnv = {
-        ...env,
-        vars: new Map(),
-        parent: env,
-        provided: nextProvided,
-      };
-      lastVal = execBlock(lines.slice(i + 1, end), scopedEnv, fns, baseLine + i + 1);
-      i = end + 1;
-      continue;
-    }
-
-    // match expr { ... }
-    const matchMatch = line.match(/^match\s+([^{]+)\s*\{$/);
-    if (matchMatch) {
-      const end = findBlockEndLine(lines, i);
-      const targetVal = evalExpr(matchMatch[1], env, fns);
-      lastVal = evalMatchBlock(targetVal, lines.slice(i + 1, end), env, fns);
-      i = end + 1;
-      continue;
-    }
-
-    // if cond { ... } else if cond2 { ... } else { ... }
-    const ifMatch = line.match(/^if\s+([^{]+)\s*\{$/);
-    if (ifMatch) {
-      const branches: Array<{ condExpr: string | null; start: number; end: number }> = [];
-      let branchStart = i;
-      let branchEnd = findBlockEndLine(lines, branchStart);
-      branches.push({ condExpr: ifMatch[1].trim(), start: branchStart, end: branchEnd });
-      let nextIdx = branchEnd + 1;
-
-      while (true) {
-        const tailLine = (lines[branchEnd] || '').trim();
-        const elseIfMatch = tailLine.match(/^\}\s*else\s+if\s+([^{]+)\s*\{$/);
-        const elseMatch = /^\}\s*else\s*\{$/.test(tailLine);
-        if (elseIfMatch) {
-          branchStart = branchEnd;
-          branchEnd = findBlockEndLine(lines, branchStart);
-          branches.push({ condExpr: elseIfMatch[1].trim(), start: branchStart, end: branchEnd });
-          nextIdx = branchEnd + 1;
-        } else if (elseMatch) {
-          branchStart = branchEnd;
-          branchEnd = findBlockEndLine(lines, branchStart);
-          branches.push({ condExpr: null, start: branchStart, end: branchEnd });
-          nextIdx = branchEnd + 1;
-          break;
-        } else {
-          break;
-        }
+  try {
+    while (i < lines.length) {
+      const raw = lines[i];
+      const line = raw.trim();
+      if (!line || line.startsWith('//')) {
+        i++;
+        continue;
       }
 
-      for (const br of branches) {
-        if (br.condExpr === null || Boolean(evalExpr(br.condExpr, env, fns))) {
-          lastVal = execBlock(lines.slice(br.start + 1, br.end), env, fns, baseLine + br.start + 1);
-          break;
-        }
+      // Record step-through execution trace frame (capped at 200 steps)
+      if (env.trace.length < 200 && line !== '}') {
+        env.trace.push({
+          step: env.trace.length + 1,
+          line: baseLine + i,
+          code: line,
+          scope: env.scopeName,
+          depth: env.depth,
+          provided: Array.from(env.provided),
+          vars: snapshotVars(env),
+          stdoutCount: env.stdout.length,
+        });
       }
-      i = nextIdx;
-      continue;
-    }
 
-    // for x in start..end { ... } or for x in list { ... }
-    const forMatch = line.match(/^for\s+([a-z_][A-Za-z0-9_]*)\s+in\s+([^{]+)\s*\{$/);
-    if (forMatch) {
-      const end = findBlockEndLine(lines, i);
-      const varName = forMatch[1];
-      const iterExpr = forMatch[2].trim();
-      const rangeMatch = iterExpr.match(/^(.+)\.\.(.+)$/);
-      const body = lines.slice(i + 1, end);
-      if (rangeMatch) {
-        const lo = Number(evalExpr(rangeMatch[1], env, fns));
-        const hi = Number(evalExpr(rangeMatch[2], env, fns));
-        for (let k = lo; k < hi && k - lo < 200; k++) {
-          env.vars.set(varName, k);
-          lastVal = execBlock(body, env, fns, baseLine + i + 1);
-        }
-      } else {
-        const arr = evalExpr(iterExpr, env, fns);
-        if (Array.isArray(arr)) {
-          for (const item of arr) {
-            env.vars.set(varName, item);
-            lastVal = execBlock(body, env, fns, baseLine + i + 1);
+      // defer / errdefer statement (LIFO on scope exit)
+      const deferMatch = line.match(/^(defer|errdefer)\s+(.+)$/);
+      if (deferMatch) {
+        defers.push({ stmt: deferMatch[2].replace(/;$/, '').trim(), onErrorOnly: deferMatch[1] === 'errdefer' });
+        i++;
+        continue;
+      }
+
+      // provide { ... } { ... }
+      const provideMatch = line.match(/^provide\s*\{([^}]*)\}\s*\{$/);
+      if (provideMatch) {
+        const end = findBlockEndLine(lines, i);
+        const nextProvided = new Set(env.provided);
+        for (const p of parseList(provideMatch[1])) nextProvided.add(p);
+        const scopedEnv: RuntimeEnv = {
+          ...env,
+          vars: new Map(),
+          movedVars: new Set(),
+          parent: env,
+          provided: nextProvided,
+        };
+        lastVal = execBlock(lines.slice(i + 1, end), scopedEnv, fns, baseLine + i + 1);
+        i = end + 1;
+        continue;
+      }
+
+      // try { ... } catch { ... }
+      if (/^try\s*\{$/.test(line)) {
+        const tryEnd = findBlockEndLine(lines, i);
+        const tryBody = lines.slice(i + 1, tryEnd);
+        const catchHeader = (lines[tryEnd] || '').trim();
+        const hasCatch = /^\}\s*catch\s*\{$/.test(catchHeader);
+        const catchEnd = hasCatch ? findBlockEndLine(lines, tryEnd) : tryEnd;
+        try {
+          lastVal = execBlock(tryBody, env, fns, baseLine + i + 1);
+        } catch (sig) {
+          if (sig instanceof FailSignal && hasCatch) {
+            const errVal: BVal = sig.payload ?? { __kind: 'err', error: sig.error };
+            lastVal = evalMatchBlock(errVal, lines.slice(tryEnd + 1, catchEnd), env, fns, baseLine + tryEnd + 1);
+          } else {
+            throw sig;
           }
         }
+        i = catchEnd + 1;
+        continue;
       }
-      i = end + 1;
-      continue;
-    }
 
-    // while cond { ... } (capped at 200 iterations for browser safety)
-    const whileMatch = line.match(/^while\s+([^{]+)\s*\{$/);
-    if (whileMatch) {
-      const end = findBlockEndLine(lines, i);
-      const condExpr = whileMatch[1].trim();
-      const body = lines.slice(i + 1, end);
-      let guard = 0;
-      while (Boolean(evalExpr(condExpr, env, fns)) && guard < 200) {
-        lastVal = execBlock(body, env, fns, baseLine + i + 1);
-        guard++;
+      // let x = try { ... } catch { ... }
+      const letTryMatch = line.match(/^let\s+([a-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=]+)?\s*=\s*try\s*\{$/);
+      if (letTryMatch) {
+        const tryEnd = findBlockEndLine(lines, i);
+        const tryBody = lines.slice(i + 1, tryEnd);
+        const catchHeader = (lines[tryEnd] || '').trim();
+        const hasCatch = /^\}\s*catch\s*\{$/.test(catchHeader);
+        const catchEnd = hasCatch ? findBlockEndLine(lines, tryEnd) : tryEnd;
+        let val: BVal = null;
+        try {
+          val = execBlock(tryBody, env, fns, baseLine + i + 1);
+        } catch (sig) {
+          if (sig instanceof FailSignal && hasCatch) {
+            const errVal: BVal = sig.payload ?? { __kind: 'err', error: sig.error };
+            val = evalMatchBlock(errVal, lines.slice(tryEnd + 1, catchEnd), env, fns, baseLine + tryEnd + 1);
+          } else {
+            throw sig;
+          }
+        }
+        env.vars.set(letTryMatch[1], val);
+        i = catchEnd + 1;
+        continue;
       }
-      if (guard >= 200) {
-        throw new FailSignal('LoopLimit: while loop exceeded 200 iterations');
+
+      // let x = match expr { ... }
+      const letMatchExpr = line.match(/^let\s+([a-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=]+)?\s*=\s*match\s+([^{]+)\s*\{$/);
+      if (letMatchExpr) {
+        const end = findBlockEndLine(lines, i);
+        const targetVal = evalExpr(letMatchExpr[2], env, fns);
+        const val = evalMatchBlock(targetVal, lines.slice(i + 1, end), env, fns, baseLine + i + 1);
+        env.vars.set(letMatchExpr[1], val);
+        i = end + 1;
+        continue;
       }
-      i = end + 1;
-      continue;
-    }
 
-    // let [mut] name [: Type] = expr
-    const letMatch = line.match(/^(?:let\s+(?:mut\s+)?|const\s+)([a-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=]+)?\s*=\s*(.+)$/);
-    if (letMatch) {
-      const val = evalExpr(letMatch[2].replace(/;$/, ''), env, fns);
-      env.vars.set(letMatch[1], val);
-      lastVal = null;
-      i++;
-      continue;
-    }
+      // let .Variant(v) = expr else { ... }
+      const letElseMatch = line.match(/^let\s+(\.[A-Z][A-Za-z0-9_]*(?:\([^)]*\))?)\s*=\s*(.+?)\s+else\s*\{$/);
+      if (letElseMatch) {
+        const end = findBlockEndLine(lines, i);
+        const targetVal = evalExpr(letElseMatch[2], env, fns);
+        const mp = matchPattern(letElseMatch[1], targetVal, env, fns);
+        if (mp.matched) {
+          mp.bindings.forEach((v, k) => env.vars.set(k, v));
+        } else {
+          execBlock(lines.slice(i + 1, end), env, fns, baseLine + i + 1);
+        }
+        i = end + 1;
+        continue;
+      }
 
-    // Assignment x = expr or x += expr
-    const compoundMatch = line.match(/^([a-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=)\s*(.+)$/);
-    if (compoundMatch) {
-      const cur = Number(getVar(env, compoundMatch[1]) ?? 0);
-      const rhs = Number(evalExpr(compoundMatch[3].replace(/;$/, ''), env, fns));
-      const next = compoundMatch[2] === '+=' ? cur + rhs : compoundMatch[2] === '-=' ? cur - rhs : cur * rhs;
-      setExistingVar(env, compoundMatch[1], next);
-      i++;
-      continue;
-    }
+      // Single-line `let .Variant(v) = expr else { return ... }`
+      const letElseInline = line.match(/^let\s+(\.[A-Z][A-Za-z0-9_]*(?:\([^)]*\))?)\s*=\s*(.+?)\s+else\s*\{([^}]*)\}$/);
+      if (letElseInline) {
+        const targetVal = evalExpr(letElseInline[2], env, fns);
+        const mp = matchPattern(letElseInline[1], targetVal, env, fns);
+        if (mp.matched) {
+          mp.bindings.forEach((v, k) => env.vars.set(k, v));
+        } else {
+          execBlock([letElseInline[3].trim()], env, fns, baseLine + i);
+        }
+        i++;
+        continue;
+      }
 
-    const assignMatch = line.match(/^([a-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/);
-    if (assignMatch) {
-      const val = evalExpr(assignMatch[2].replace(/;$/, ''), env, fns);
-      setExistingVar(env, assignMatch[1], val);
-      i++;
-      continue;
-    }
+      // match expr { ... }
+      const matchMatch = line.match(/^match\s+([^{]+)\s*\{$/);
+      if (matchMatch) {
+        const end = findBlockEndLine(lines, i);
+        const targetVal = evalExpr(matchMatch[1], env, fns);
+        lastVal = evalMatchBlock(targetVal, lines.slice(i + 1, end), env, fns, baseLine + i + 1);
+        i = end + 1;
+        continue;
+      }
 
-    // return expr
-    const retMatch = line.match(/^return\b\s*(.*)$/);
-    if (retMatch) {
-      const val = retMatch[1] ? evalExpr(retMatch[1].replace(/;$/, ''), env, fns) : null;
-      throw new ReturnSignal(val);
-    }
+      // if x is .Variant(v) { ... } [else { ... }]
+      const ifIsMatch = line.match(/^if\s+(.+?)\s+is\s+(\.[A-Z][A-Za-z0-9_]*(?:\([^)]*\))?)\s*\{$/);
+      if (ifIsMatch) {
+        const end = findBlockEndLine(lines, i);
+        const tailLine = (lines[end] || '').trim();
+        const hasElse = /^\}\s*else\s*\{$/.test(tailLine);
+        const elseEnd = hasElse ? findBlockEndLine(lines, end) : end;
+        const targetVal = evalExpr(ifIsMatch[1], env, fns);
+        const mp = matchPattern(ifIsMatch[2], targetVal, env, fns);
+        if (mp.matched) {
+          const armEnv: RuntimeEnv = {
+            ...env,
+            vars: new Map([...env.vars, ...mp.bindings]),
+            movedVars: new Set(),
+            parent: env,
+          };
+          lastVal = execBlock(lines.slice(i + 1, end), armEnv, fns, baseLine + i + 1);
+        } else if (hasElse) {
+          lastVal = execBlock(lines.slice(end + 1, elseEnd), env, fns, baseLine + end + 1);
+        }
+        i = elseEnd + 1;
+        continue;
+      }
 
-    // assert cond [, "msg"]  OR  assert(cond)
-    if (/^assert[\s(]/.test(line)) {
-      let cleanAssert = line.slice('assert'.length).trim().replace(/;$/, '').trim();
-      if (cleanAssert.startsWith('(') && cleanAssert.endsWith(')')) {
-        let depth = 0;
-        let wrapsAll = true;
-        for (let ci = 0; ci < cleanAssert.length - 1; ci++) {
-          if (cleanAssert[ci] === '(') depth++;
-          else if (cleanAssert[ci] === ')') depth--;
-          if (depth === 0) {
-            wrapsAll = false;
+      // if cond { ... } else if cond2 { ... } else { ... }
+      const ifMatch = line.match(/^if\s+([^{]+)\s*\{$/);
+      if (ifMatch) {
+        const branches: Array<{ condExpr: string | null; start: number; end: number }> = [];
+        let branchStart = i;
+        let branchEnd = findBlockEndLine(lines, branchStart);
+        branches.push({ condExpr: ifMatch[1].trim(), start: branchStart, end: branchEnd });
+        let nextIdx = branchEnd + 1;
+
+        while (true) {
+          const tailLine = (lines[branchEnd] || '').trim();
+          const elseIfMatch = tailLine.match(/^\}\s*else\s+if\s+([^{]+)\s*\{$/);
+          const elseMatch = /^\}\s*else\s*\{$/.test(tailLine);
+          if (elseIfMatch) {
+            branchStart = branchEnd;
+            branchEnd = findBlockEndLine(lines, branchStart);
+            branches.push({ condExpr: elseIfMatch[1].trim(), start: branchStart, end: branchEnd });
+            nextIdx = branchEnd + 1;
+          } else if (elseMatch) {
+            branchStart = branchEnd;
+            branchEnd = findBlockEndLine(lines, branchStart);
+            branches.push({ condExpr: null, start: branchStart, end: branchEnd });
+            nextIdx = branchEnd + 1;
+            break;
+          } else {
             break;
           }
         }
-        if (wrapsAll) cleanAssert = cleanAssert.slice(1, -1).trim();
-      }
-      const parts = splitTopLevel(cleanAssert, ',');
-      const condExpr = parts[0];
-      const msg = parts[1] ? formatBVal(evalExpr(parts[1], env, fns)) : `assertion failed: ${condExpr}`;
-      const ok = Boolean(evalExpr(condExpr, env, fns));
-      if (!ok) {
-        throw new FailSignal(`AssertionError: ${msg}`);
-      }
-      i++;
-      continue;
-    }
 
-    // Generic expression
-    lastVal = evalExpr(line.replace(/;$/, ''), env, fns);
-    i++;
+        for (const br of branches) {
+          if (br.condExpr === null || Boolean(evalExpr(br.condExpr, env, fns))) {
+            lastVal = execBlock(lines.slice(br.start + 1, br.end), env, fns, baseLine + br.start + 1);
+            break;
+          }
+        }
+        i = nextIdx;
+        continue;
+      }
+
+      // Stateful or plain loop (supports optional label `'outer: loop ...`)
+      const loopMatch = line.match(/^(?:'([a-z_][A-Za-z0-9_]*):\s*)?loop(?:\s*\(([^)]*)\))?\s*\{$/);
+      if (loopMatch) {
+        const label = loopMatch[1];
+        const stateSpec = loopMatch[2]?.trim();
+        const end = findBlockEndLine(lines, i);
+        const body = lines.slice(i + 1, end);
+        const stateNames: string[] = [];
+        const loopEnv: RuntimeEnv = { ...env, vars: new Map(), movedVars: new Set(), parent: env };
+
+        if (stateSpec) {
+          for (const item of splitTopLevel(stateSpec, ',')) {
+            const sm = item.match(/^([a-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=]+)?\s*=\s*(.+)$/);
+            if (sm) {
+              stateNames.push(sm[1]);
+              loopEnv.vars.set(sm[1], evalExpr(sm[2], env, fns));
+            }
+          }
+        }
+
+        let guard = 0;
+        let broken = false;
+        while (!broken && guard < 200) {
+          guard++;
+          try {
+            lastVal = execBlock(body, loopEnv, fns, baseLine + i + 1);
+          } catch (sig) {
+            if (sig instanceof BreakSignal) {
+              if (!sig.label || sig.label === label) {
+                lastVal = sig.value;
+                broken = true;
+                break;
+              }
+              throw sig;
+            }
+            if (sig instanceof ContinueSignal) {
+              if (!sig.label || sig.label === label) {
+                if (sig.args && stateNames.length > 0) {
+                  stateNames.forEach((sn, idx) => {
+                    loopEnv.vars.set(sn, sig.args![idx] ?? null);
+                  });
+                }
+                continue;
+              }
+              throw sig;
+            }
+            throw sig;
+          }
+        }
+        if (!broken && guard >= 200) {
+          throw new FailSignal('LoopLimit: loop exceeded 200 iterations');
+        }
+        i = end + 1;
+        continue;
+      }
+
+      // for x in start..end or start..=end { ... } (supports optional label `'outer: for ...`)
+      const forMatch = line.match(/^(?:'([a-z_][A-Za-z0-9_]*):\s*)?for\s+([a-z_][A-Za-z0-9_]*)\s+in\s+([^{]+)\s*\{$/);
+      if (forMatch) {
+        const label = forMatch[1];
+        const end = findBlockEndLine(lines, i);
+        const varName = forMatch[2];
+        const iterExpr = forMatch[3].trim();
+        const rangeMatch = iterExpr.match(/^(.+)\.\.(=?)(.+)$/);
+        const body = lines.slice(i + 1, end);
+        let broken = false;
+        if (rangeMatch) {
+          const lo = Number(evalExpr(rangeMatch[1], env, fns));
+          const inclusive = rangeMatch[2] === '=';
+          const hi = Number(evalExpr(rangeMatch[3], env, fns));
+          for (let k = lo; (inclusive ? k <= hi : k < hi) && k - lo < 200 && !broken; k++) {
+            env.vars.set(varName, k);
+            try {
+              lastVal = execBlock(body, env, fns, baseLine + i + 1);
+            } catch (sig) {
+              if (sig instanceof BreakSignal) {
+                if (!sig.label || sig.label === label) {
+                  lastVal = sig.value;
+                  broken = true;
+                } else throw sig;
+              } else if (sig instanceof ContinueSignal) {
+                if (!sig.label || sig.label === label) continue;
+                throw sig;
+              } else throw sig;
+            }
+          }
+        } else {
+          const arr = evalExpr(iterExpr, env, fns);
+          const list: BVal[] = Array.isArray(arr)
+            ? arr
+            : arr && typeof arr === 'object' && arr.__kind === 'set'
+              ? arr.items
+              : arr && typeof arr === 'object' && arr.__kind === 'map'
+                ? arr.entries.map(([k, v]) => ({ __kind: 'tuple', items: [k, v] }))
+                : [];
+          for (const item of list) {
+            if (broken) break;
+            env.vars.set(varName, item);
+            try {
+              lastVal = execBlock(body, env, fns, baseLine + i + 1);
+            } catch (sig) {
+              if (sig instanceof BreakSignal) {
+                if (!sig.label || sig.label === label) {
+                  lastVal = sig.value;
+                  broken = true;
+                } else throw sig;
+              } else if (sig instanceof ContinueSignal) {
+                if (!sig.label || sig.label === label) continue;
+                throw sig;
+              } else throw sig;
+            }
+          }
+        }
+        i = end + 1;
+        continue;
+      }
+
+      // while cond { ... } (supports optional label `'outer: while ...`)
+      const whileMatch = line.match(/^(?:'([a-z_][A-Za-z0-9_]*):\s*)?while\s+([^{]+)\s*\{$/);
+      if (whileMatch) {
+        const label = whileMatch[1];
+        const end = findBlockEndLine(lines, i);
+        const condExpr = whileMatch[2].trim();
+        const body = lines.slice(i + 1, end);
+        let guard = 0;
+        let broken = false;
+        while (!broken && Boolean(evalExpr(condExpr, env, fns)) && guard < 200) {
+          guard++;
+          try {
+            lastVal = execBlock(body, env, fns, baseLine + i + 1);
+          } catch (sig) {
+            if (sig instanceof BreakSignal) {
+              if (!sig.label || sig.label === label) {
+                lastVal = sig.value;
+                broken = true;
+              } else throw sig;
+            } else if (sig instanceof ContinueSignal) {
+              if (!sig.label || sig.label === label) continue;
+              throw sig;
+            } else throw sig;
+          }
+        }
+        if (!broken && guard >= 200) {
+          throw new FailSignal('LoopLimit: while loop exceeded 200 iterations');
+        }
+        i = end + 1;
+        continue;
+      }
+
+      // let (a, b) = expr  (tuple destructuring)
+      const letTuple = line.match(/^let\s+\(([^)]+)\)\s*=\s*(.+)$/);
+      if (letTuple) {
+        const val = evalExpr(letTuple[2].replace(/;$/, ''), env, fns);
+        const names = splitTopLevel(letTuple[1], ',').map((n) => n.trim());
+        if (val && typeof val === 'object' && !Array.isArray(val) && val.__kind === 'tuple') {
+          names.forEach((n, idx) => env.vars.set(n, val.items[idx] ?? null));
+        }
+        lastVal = null;
+        i++;
+        continue;
+      }
+
+      // let name [: Type] = expr
+      const letMatch = line.match(/^(?:let\s+(?:mut\s+)?|const\s+)([a-z_][A-Za-z0-9_]*)(?:\s*:\s*[^=]+)?\s*=\s*(.+)$/);
+      if (letMatch) {
+        const val = evalExpr(letMatch[2].replace(/;$/, ''), env, fns);
+        env.vars.set(letMatch[1], val);
+        env.movedVars.delete(letMatch[1]);
+        lastVal = null;
+        i++;
+        continue;
+      }
+
+      // Struct field assignment `obj.field = expr`
+      const fieldAssign = line.match(/^([a-z_][A-Za-z0-9_]*)\.([a-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=|=)\s*(.+)$/);
+      if (fieldAssign) {
+        const obj = getVar(env, fieldAssign[1]);
+        const rhs = evalExpr(fieldAssign[4].replace(/;$/, ''), env, fns);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj) && obj.__kind === 'struct') {
+          const cur = Number(obj.fields[fieldAssign[2]] ?? 0);
+          const next =
+            fieldAssign[3] === '+=' ? cur + Number(rhs)
+            : fieldAssign[3] === '-=' ? cur - Number(rhs)
+            : fieldAssign[3] === '*=' ? cur * Number(rhs)
+            : rhs;
+          obj.fields[fieldAssign[2]] = next;
+        }
+        i++;
+        continue;
+      }
+
+      // Assignment x = expr or x += expr
+      const compoundMatch = line.match(/^([a-z_][A-Za-z0-9_]*)\s*(\+=|-=|\*=)\s*(.+)$/);
+      if (compoundMatch) {
+        const cur = Number(getVar(env, compoundMatch[1]) ?? 0);
+        const rhs = Number(evalExpr(compoundMatch[3].replace(/;$/, ''), env, fns));
+        const next = compoundMatch[2] === '+=' ? cur + rhs : compoundMatch[2] === '-=' ? cur - rhs : cur * rhs;
+        setExistingVar(env, compoundMatch[1], next);
+        i++;
+        continue;
+      }
+
+      const assignMatch = line.match(/^([a-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/);
+      if (assignMatch) {
+        const val = evalExpr(assignMatch[2].replace(/;$/, ''), env, fns);
+        setExistingVar(env, assignMatch[1], val);
+        env.movedVars.delete(assignMatch[1]);
+        i++;
+        continue;
+      }
+
+      // break ['label] [expr]
+      const breakMatch = line.match(/^break(?:\s+'([a-z_][A-Za-z0-9_]*))?(?:\s+(.+))?$/);
+      if (breakMatch) {
+        const val = breakMatch[2] ? evalExpr(breakMatch[2].replace(/;$/, ''), env, fns) : null;
+        throw new BreakSignal(val, breakMatch[1]);
+      }
+
+      // continue ['label] [(arg1, arg2)]
+      const contMatch = line.match(/^continue(?:\s+'([a-z_][A-Za-z0-9_]*))?(?:\s*\(([^)]*)\))?$/);
+      if (contMatch) {
+        const args = contMatch[2] !== undefined
+          ? splitTopLevel(contMatch[2], ',').filter(Boolean).map((a) => evalExpr(a, env, fns))
+          : null;
+        throw new ContinueSignal(args, contMatch[1]);
+      }
+
+      // fail expr
+      const failMatch = line.match(/^fail\s+(.+)$/);
+      if (failMatch) {
+        const rawErr = failMatch[1].replace(/;$/, '').trim();
+        const errVal = evalExpr(rawErr, env, fns);
+        throw new FailSignal(formatBVal(errVal), errVal);
+      }
+
+      // return expr
+      const retMatch = line.match(/^return\b\s*(.*)$/);
+      if (retMatch) {
+        const val = retMatch[1] ? evalExpr(retMatch[1].replace(/;$/, ''), env, fns) : null;
+        throw new ReturnSignal(val);
+      }
+
+      // assert cond [, "msg"]  OR  assert(cond)
+      if (/^assert[\s(]/.test(line)) {
+        let cleanAssert = line.slice('assert'.length).trim().replace(/;$/, '').trim();
+        if (cleanAssert.startsWith('(') && cleanAssert.endsWith(')')) {
+          let depth = 0;
+          let wrapsAll = true;
+          for (let ci = 0; ci < cleanAssert.length - 1; ci++) {
+            if (cleanAssert[ci] === '(') depth++;
+            else if (cleanAssert[ci] === ')') depth--;
+            if (depth === 0) {
+              wrapsAll = false;
+              break;
+            }
+          }
+          if (wrapsAll) cleanAssert = cleanAssert.slice(1, -1).trim();
+        }
+        const parts = splitTopLevel(cleanAssert, ',');
+        const condExpr = parts[0];
+        const msg = parts[1] ? formatBVal(evalExpr(parts[1], env, fns)) : `assertion failed: ${condExpr}`;
+        const ok = Boolean(evalExpr(condExpr, env, fns));
+        if (!ok) {
+          throw new FailSignal(`AssertionError: ${msg}`);
+        }
+        i++;
+        continue;
+      }
+
+      // Generic expression
+      lastVal = evalExpr(line.replace(/;$/, ''), env, fns);
+      i++;
+    }
+  } catch (err) {
+    if (err instanceof FailSignal) failed = true;
+    runDefers();
+    throw err;
   }
 
+  runDefers();
   return lastVal;
 }
 
@@ -1971,9 +2725,9 @@ export function runBloodCode(
       mode,
       stdout:
         errors.length === 0
-          ? [`blood check: ok (${analysis.functions.length} fn, ${analysis.enums.length} enum, ${analysis.tests.length} test) in ${durationMs}ms`]
+          ? [`simulator check: ok (${analysis.functions.length} fn, ${analysis.enums.length} enum, ${analysis.tests.length} test) in ${durationMs}ms — not the real Blood compiler`]
           : [],
-      stderr: errors.map((e) => `error[${e.code}]: ${e.message} (line ${e.line}:${e.col})`),
+      stderr: errors.map((e) => `${e.code}: ${e.message} (line ${e.line}:${e.col})`),
       exitCode: errors.length === 0 ? 0 : 1,
       durationMs,
       diagnostics: analysis.diagnostics,
@@ -1987,13 +2741,16 @@ export function runBloodCode(
 
   if (errors.length > 0) {
     const durationMs = Math.max(0.2, Number(((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startPerf).toFixed(2)));
+    const hasUnsupported = errors.some((e) => e.code === 'unsupported');
     return {
       ok: false,
       mode,
       stdout: [],
       stderr: [
-        `aborting due to ${errors.length} error${errors.length === 1 ? '' : 's'}`,
-        ...errors.map((e) => `error[${e.code}] line ${e.line}:${e.col} — ${e.message}`),
+        hasUnsupported
+          ? `simulator stopped: ${errors.length} diagnostic(s) (unsupported syntax is not faked as pass)`
+          : `aborting due to ${errors.length} error${errors.length === 1 ? '' : 's'}`,
+        ...errors.map((e) => `${e.code}: ${e.message} (line ${e.line}:${e.col})`),
       ],
       exitCode: 1,
       durationMs,
@@ -2006,7 +2763,7 @@ export function runBloodCode(
     };
   }
 
-  // Parse top-level functions & test blocks
+  // Parse top-level functions, methods (`fn Type.method`), and test blocks
   const lines = source.split('\n');
   const fns = new Map<string, ParsedFn>();
   const testBlocks: Array<{ name: string; body: string[]; bodyStartLine: number; provided: string[] }> = [];
@@ -2014,19 +2771,32 @@ export function runBloodCode(
   for (let i = 0; i < lines.length; i++) {
     const clean = stripCommentsAndStrings(lines[i]);
     const fnMatch = clean.match(
-      /^\s*(?:pub\s+)?fn\s+([a-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)(?:\s*->\s*([A-Za-z0-9_<>,.\s\[\]]+?))?(?:\s+needs\s*\{([^}]*)\})?(?:\s+fails\s*\{([^}]*)\})?\s*\{/
+      /^\s*(?:pub\s+|priv\s+)?fn\s+((?:[A-Z][A-Za-z0-9_]*\.)?[a-z_][A-Za-z0-9_]*)(?:<[^>]*>)?\s*\(([^)]*)\)(?:\s*->\s*([A-Za-z0-9_<>,.\s\[\]()]+?))?(?:\s+needs\s*\{([^}]*)\})?(?:\s+fails\s*\{([^}]*)\})?\s*\{/
     );
     if (fnMatch) {
       const end = findBlockEndLine(lines, i);
       const paramNames = (fnMatch[2] || '')
         .split(',')
-        .map((p) => p.trim().split(':')[0].trim())
+        .map((p) => p.trim().replace(/^(?:mut|move)\s+/, '').split(':')[0].trim())
         .filter(Boolean);
+      let body: string[];
+      if (end === i) {
+        const cleanLine = stripCommentsAndStrings(lines[i]);
+        const openIdx = cleanLine.lastIndexOf('{');
+        const closeIdx = cleanLine.lastIndexOf('}');
+        const inlineBody =
+          openIdx !== -1 && closeIdx > openIdx
+            ? lines[i].slice(openIdx + 1, closeIdx).trim()
+            : '';
+        body = inlineBody ? [inlineBody] : [];
+      } else {
+        body = lines.slice(i + 1, end);
+      }
       fns.set(fnMatch[1], {
         name: fnMatch[1],
         params: paramNames,
-        body: lines.slice(i + 1, end),
-        bodyStartLine: i + 2,
+        body,
+        bodyStartLine: end === i ? i + 1 : i + 2,
         needs: parseList(fnMatch[4]),
         fails: parseList(fnMatch[5]),
       });
@@ -2050,6 +2820,7 @@ export function runBloodCode(
 
   const rootEnv: RuntimeEnv = {
     vars: new Map(),
+    movedVars: new Set(),
     memFs,
     memEnv,
     mockHttp,
@@ -2076,7 +2847,7 @@ export function runBloodCode(
         if (sig instanceof ReturnSignal) {
           if (typeof sig.value === 'number') exitCode = sig.value;
         } else if (sig instanceof FailSignal) {
-          stderr.push(`runtime error: ${sig.error}`);
+          stderr.push(`blood failure: ${sig.error}`);
           exitCode = 1;
         }
       }
@@ -2093,6 +2864,7 @@ export function runBloodCode(
       const tStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const tEnv: RuntimeEnv = {
         vars: new Map(),
+        movedVars: new Set(),
         memFs: { ...seededFs },
         memEnv: { ...seededEnv },
         mockHttp,

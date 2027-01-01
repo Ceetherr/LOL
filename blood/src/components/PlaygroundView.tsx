@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import {
   analyzeBlood,
   formatBloodCode,
@@ -27,6 +27,7 @@ import { BloodCodeEditor } from './BloodCodeEditor';
 import { AudioSettingsPopover } from './AudioSettingsPopover';
 import { RuntimeVisualizer } from './RuntimeVisualizer';
 import { StepTracerPanel } from './StepTracerPanel';
+import { SimulatorNotice } from './SimulatorNotice';
 import { InkTabs, Stamp } from './InkPrimitives';
 
 interface SavedSnippet {
@@ -40,13 +41,6 @@ interface MappedDiagnostic extends BloodDiagnostic {
   fileId: string;
   fileName: string;
   localLine: number;
-}
-
-interface ErrorExplanation {
-  summary: string;
-  whyItHappens: string;
-  howToFix: string;
-  exampleFix: string;
 }
 
 const STORAGE_KEY = 'blood_playground_snippets_v1';
@@ -113,12 +107,6 @@ export function PlaygroundView({
     }
   });
 
-  const [explanations, setExplanations] = useState<Record<string, ErrorExplanation>>({});
-  const [explainLoadingKey, setExplainLoadingKey] = useState<string | null>(null);
-  const [explainErrors, setExplainErrors] = useState<Record<string, string>>({});
-  const [openExplainKeys, setOpenExplainKeys] = useState<Record<string, boolean>>({});
-  const [copiedFixKey, setCopiedFixKey] = useState<string | null>(null);
-
   useEffect(() => {
     const syncSnippets = () => {
       try {
@@ -174,17 +162,9 @@ export function PlaygroundView({
   useEffect(() => {
     const preset = BLOOD_PRESETS.find((p) => p.id === activePresetId);
     const mode = preset?.defaultMode || 'run';
-    if (activePresetId === 'service-layer') {
-      setSeededMemFs({});
-      setSeededMemEnv({});
-      setMockHttp({
-        'http://local/users/42': '{ "status": 200, "id": 42, "name": "Ada" }',
-      });
-    } else {
-      setSeededMemFs({});
-      setSeededMemEnv({});
-      setMockHttp({});
-    }
+    setSeededMemFs({});
+    setSeededMemEnv({});
+    setMockHttp({});
     setActiveTraceLine(null);
     const res = runBloodCode(combined.source, mode, {
       initialRandSeed: randSeed,
@@ -400,79 +380,6 @@ export function PlaygroundView({
     if (match) applyQuickFix(match);
   };
 
-  const getExplainKey = (d: MappedDiagnostic) =>
-    `${d.code}|${d.fileName}|${d.localLine}|${d.message}|${lang}`;
-
-  const handleExplainError = async (d: MappedDiagnostic) => {
-    const key = getExplainKey(d);
-    if (explanations[key]) {
-      setOpenExplainKeys((prev) => ({ ...prev, [key]: !prev[key] }));
-      return;
-    }
-
-    setOpenExplainKeys((prev) => ({ ...prev, [key]: true }));
-    setExplainErrors((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-    setExplainLoadingKey(key);
-
-    try {
-      const owningFile = files.find((f) => f.id === d.fileId) || activeFile;
-      const resp = await fetch('/api/explain-error', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: owningFile.code,
-          lang,
-          diagnostic: {
-            code: d.code,
-            severity: d.severity,
-            line: d.localLine,
-            col: d.col,
-            message: d.message,
-            hint: d.hint,
-          },
-        }),
-      });
-
-      const payload = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        const msg =
-          typeof payload.error === 'string' && payload.error
-            ? payload.error
-            : lang === 'fa'
-              ? 'فعلاً توضیحش آماده نشد. یه بار دیگه امتحان کنید.'
-              : 'could not generate an explanation right now.';
-        setExplainErrors((prev) => ({ ...prev, [key]: msg }));
-        return;
-      }
-
-      setExplanations((prev) => ({ ...prev, [key]: payload as ErrorExplanation }));
-    } catch {
-      setExplainErrors((prev) => ({
-        ...prev,
-        [key]:
-          lang === 'fa'
-            ? 'به سرور وصل نشدیم. یه بار دیگه امتحان کنید.'
-            : 'network error while requesting an explanation.',
-      }));
-    } finally {
-      setExplainLoadingKey((cur) => (cur === key ? null : cur));
-    }
-  };
-
-  const handleCopyFix = async (key: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedFixKey(key);
-      window.setTimeout(() => setCopiedFixKey((c) => (c === key ? null : c)), 1500);
-    } catch {
-      setCopiedFixKey(null);
-    }
-  };
-
   const eventCount = runResult?.events.length ?? 0;
 
   return (
@@ -484,6 +391,12 @@ export function PlaygroundView({
             {lang === 'fa' ? t.playground.title : 'PLAYGROUND'}
           </h1>
           <p className="text-[12.5px] text-[#8a8a8a] flex flex-wrap items-center gap-2.5">
+            <span className="text-[#dc1f3a] font-medium">
+              {lang === 'fa'
+                ? 'شبیه‌ساز آموزشی، نه کامپایلر واقعی'
+                : 'educational simulator, not a real compiler'}
+            </span>
+            <span className="text-[#686868]">·</span>
             <span>
               {files.length} {files.length === 1 ? t.playground.fileSingular : t.playground.filePlural}
             </span>
@@ -512,6 +425,8 @@ export function PlaygroundView({
           ⌘k commands
         </button>
       </div>
+
+      <SimulatorNotice />
 
       {/* Flat borderless toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -872,14 +787,16 @@ export function PlaygroundView({
                       >
                         {runResult.ok
                           ? runResult.mode === 'test'
-                            ? 'PASS'
+                            ? 'SIMULATED PASS'
                             : runResult.mode === 'check'
-                              ? 'CHECK OK'
-                              : 'EXIT 0'
-                          : `FAILED ${runResult.exitCode}`}
+                              ? 'SIMULATED OK'
+                              : 'SIMULATED EXIT 0'
+                          : runResult.diagnostics.some((d) => d.code === 'unsupported')
+                            ? 'UNSUPPORTED'
+                            : `FAILED ${runResult.exitCode}`}
                       </Stamp>
                       <span className="text-[#686868] text-[12px] tabular-nums">
-                        blood {runResult.mode} · {runResult.durationMs}ms
+                        simulator · {runResult.mode} · {runResult.durationMs}ms
                       </span>
                     </div>
 
@@ -963,45 +880,40 @@ export function PlaygroundView({
                     </p>
                   </div>
                 ) : (
-                  mappedDiagnostics.map((d) => {
-                    const explainKey = getExplainKey(d);
-                    const isOpen = Boolean(openExplainKeys[explainKey]);
-                    const isLoading = explainLoadingKey === explainKey;
-                    const explanation = explanations[explainKey];
-                    const errText = explainErrors[explainKey];
-                    return (
-                      <div key={d.id} className="bg-[#141414] rounded-[2px] p-3.5 space-y-2">
-                        <div dir="ltr" className="flex items-center justify-between gap-2 blood-ltr">
-                          <button
-                            type="button"
-                            onClick={() => jumpToDiagnostic(d)}
-                            className="cursor-pointer"
+                  mappedDiagnostics.map((d) => (
+                    <div key={d.id} className="bg-[#141414] rounded-[2px] p-3.5 space-y-2">
+                      <div dir="ltr" className="flex items-center justify-between gap-2 blood-ltr">
+                        <button
+                          type="button"
+                          onClick={() => jumpToDiagnostic(d)}
+                          className="cursor-pointer"
+                        >
+                          <Stamp
+                            seed={d.severity === 'error' ? 3 : 4}
+                            tone={d.severity === 'error' ? 'crimson' : 'muted'}
                           >
-                            <Stamp
-                              seed={d.severity === 'error' ? 3 : 4}
-                              tone={d.severity === 'error' ? 'crimson' : 'muted'}
-                            >
-                              {d.severity} {d.code}
-                            </Stamp>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => jumpToDiagnostic(d)}
-                            className="text-[11px] text-[#686868] hover:text-[#ffffff] tabular-nums cursor-pointer"
-                          >
-                            {d.fileName}:{d.localLine}:{d.col}
-                          </button>
-                        </div>
+                            {d.severity} {d.code}
+                          </Stamp>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => jumpToDiagnostic(d)}
+                          className="text-[11px] text-[#686868] hover:text-[#ffffff] tabular-nums cursor-pointer"
+                        >
+                          {d.fileName}:{d.localLine}:{d.col}
+                        </button>
+                      </div>
 
-                        <p dir="ltr" className="text-[12.5px] text-[#ffffff] leading-relaxed blood-ltr">
-                          {d.message}
+                      <p dir="ltr" className="text-[12.5px] text-[#ffffff] leading-relaxed blood-ltr">
+                        {d.message}
+                      </p>
+                      {d.hint && (
+                        <p dir="ltr" className="text-[12px] text-[#8a8a8a] leading-relaxed blood-ltr">
+                          {d.hint}
                         </p>
-                        {d.hint && (
-                          <p dir="ltr" className="text-[12px] text-[#8a8a8a] leading-relaxed blood-ltr">
-                            {d.hint}
-                          </p>
-                        )}
+                      )}
 
+                      {(d.quickFix || d.docId) && (
                         <div className="pt-1 flex flex-wrap items-center gap-4 text-[12px]">
                           {d.quickFix && (
                             <button
@@ -1012,27 +924,6 @@ export function PlaygroundView({
                               {t.playground.quickFix} {d.quickFix.label}
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleExplainError(d)}
-                            disabled={isLoading}
-                            className="inline-flex items-center gap-1.5 text-[#8a8a8a] hover:text-[#ffffff] disabled:opacity-50 cursor-pointer"
-                          >
-                            {isLoading && <Loader2 className="w-3 h-3 animate-spin" />}
-                            <span>
-                              {isLoading
-                                ? lang === 'fa'
-                                  ? 'در حال بررسی...'
-                                  : 'explaining...'
-                                : isOpen && explanation
-                                  ? lang === 'fa'
-                                    ? 'بستن توضیح'
-                                    : 'hide explanation'
-                                  : lang === 'fa'
-                                    ? 'این خطا یعنی چه؟'
-                                    : 'explain error'}
-                            </span>
-                          </button>
                           {d.docId && (
                             <button
                               type="button"
@@ -1043,62 +934,9 @@ export function PlaygroundView({
                             </button>
                           )}
                         </div>
-
-                        {isOpen && (isLoading || errText || explanation) && (
-                          <div className="mt-2 bg-[#0a0a0a] rounded-[2px] p-3 space-y-2 text-[12px] animate-panel-in">
-                            {isLoading && (
-                              <p className="text-[#8a8a8a]">
-                                {lang === 'fa'
-                                  ? 'در حال بررسی دلیل این خطا...'
-                                  : 'analyzing this diagnostic against your code...'}
-                              </p>
-                            )}
-                            {!isLoading && errText && (
-                              <p className="text-[#dc1f3a]">
-                                <BidiText text={errText} />
-                              </p>
-                            )}
-                            {!isLoading && explanation && (
-                              <>
-                                <p className="text-[#ffffff] font-medium">
-                                  <BidiText text={explanation.summary} />
-                                </p>
-                                <p className="text-[#8a8a8a]">
-                                  <span className="text-[#d1bc8c] me-1.5">
-                                    {lang === 'fa' ? 'چرا:' : 'why:'}
-                                  </span>
-                                  <BidiText text={explanation.whyItHappens} />
-                                </p>
-                                <p className="text-[#8a8a8a]">
-                                  <span className="text-[#dc1f3a] me-1.5">
-                                    {lang === 'fa' ? 'راه‌حل:' : 'fix:'}
-                                  </span>
-                                  <BidiText text={explanation.howToFix} />
-                                </p>
-                                {explanation.exampleFix && (
-                                  <div dir="ltr" className="bg-[#141414] rounded-[2px] p-2.5 space-y-1.5 blood-ltr">
-                                    <div className="flex items-center justify-between text-[11px] text-[#686868]">
-                                      <span>{lang === 'fa' ? 'کد پیشنهادی' : 'suggested fix'}</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCopyFix(explainKey, explanation.exampleFix)}
-                                        className="text-[#8a8a8a] hover:text-[#ffffff] cursor-pointer"
-                                      >
-                                        {copiedFixKey === explainKey ? 'copied' : 'copy'}
-                                      </button>
-                                    </div>
-                                    <pre className="text-[#d1bc8c] overflow-x-auto whitespace-pre-wrap leading-relaxed">
-                                      {explanation.exampleFix}
-                                    </pre>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
+                      )}
+                    </div>
+                  ))
                 )}
               </div>
             )}

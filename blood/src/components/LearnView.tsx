@@ -1,17 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BLOOD_LESSONS, CHAPTERS, PLAIN_ERROR_TRANSLATOR } from '../data/lessons';
-import {
-  CHAPTERS_FA,
-  CHALLENGES_FA,
-  LESSONS_FA,
-  PLAIN_ERROR_TRANSLATOR_FA,
-  getChallengeFeedbackFa,
-  getLessonFeedbackFa,
-} from '../data/lessonsFa';
+import { Menu, X, Check } from 'lucide-react';
+import { BLOOD_LESSONS, PLAIN_ERROR_TRANSLATOR } from '../data/lessons';
+import { ALL_BLOOD_LESSONS, BLOOD_CHAPTERS } from '../data/lessons/index';
+import { PLAIN_ERROR_TRANSLATOR_FA } from '../data/lessonsFa';
 import { DEBUGGING_CHALLENGES } from '../data/challenges';
 import { GUIDED_STEPS } from '../data/guidedTutorial';
 import { MINI_PROJECTS } from '../data/miniProjects';
-import { BREAK_IT_EXPERIMENTS, LANGUAGE_COMPARISONS } from '../data/lessonExtras';
 import { analyzeBlood, runBloodCode, type TraceFrame } from '../lib/bloodEngine';
 import {
   getReviewStats,
@@ -36,7 +30,8 @@ import { MiniProjectsPanel } from './MiniProjectsPanel';
 import { MasterySummaryPanel } from './MasterySummaryPanel';
 import { ReviewQuizPanel } from './ReviewQuizPanel';
 import { StepTracerPanel } from './StepTracerPanel';
-import { AutoTermText } from './AutoTermText';
+import { LessonViewer } from './LessonViewer';
+import { HeartbeatProgressRail, type ProgressRailChapter } from './HeartbeatProgressRail';
 import {
   LearningPathTimeline,
   type TimelineNode,
@@ -70,22 +65,17 @@ export function LearnView({
   const { lang, isRtl, t } = useI18n();
   const [mode, setMode] = useState<LearnMode>(initialMode);
   const [activeLessonIdx, setActiveLessonIdx] = useState(0);
+  const [tocOpen, setTocOpen] = useState(false);
   const [activeChallengeIdx, setActiveChallengeIdx] = useState(0);
-  const [code, setCode] = useState(BLOOD_LESSONS[0].starterCode);
+  const [challengeCode, setChallengeCode] = useState(DEBUGGING_CHALLENGES[0].starterCode);
   const [showHint, setShowHint] = useState(false);
-  const [walkStep, setWalkStep] = useState(0);
-  const [selectedQuizOption, setSelectedQuizOption] = useState<number | null>(null);
-  const [showWalkthrough, setShowWalkthrough] = useState(true);
-  const [showCompare, setShowCompare] = useState(false);
-  const [compareLang, setCompareLang] = useState<'python' | 'js'>('python');
-  const [brokenActive, setBrokenActive] = useState(false);
   const [hitKey, setHitKey] = useState(0);
   const [showTracer, setShowTracer] = useState(false);
   const [activeTraceLine, setActiveTraceLine] = useState<number | null>(null);
   const [jumpTarget, setJumpTarget] = useState<{ line: number; col: number; nonce: number } | null>(null);
   const [reviewState, setReviewState] = useState<ReviewStateMap>(() => loadReviewState());
 
-  const [result, setResult] = useState<{
+  const [challengeResult, setChallengeResult] = useState<{
     passed: boolean;
     feedback: string;
     stdout: string[];
@@ -164,50 +154,100 @@ export function LearnView({
   }, []);
 
   const dueReviewCount = useMemo(
-    () => getReviewStats(BLOOD_LESSONS.map((l) => l.id), reviewState).due,
+    () => getReviewStats(ALL_BLOOD_LESSONS.map((l) => l.id), reviewState).due,
     [reviewState]
   );
 
-  const rawLesson = BLOOD_LESSONS[activeLessonIdx];
-  const lessonFa = lang === 'fa' ? LESSONS_FA[rawLesson.id] : undefined;
-  const lesson = lessonFa ? { ...rawLesson, ...lessonFa } : rawLesson;
+  const safeLessonIdx = Math.min(activeLessonIdx, ALL_BLOOD_LESSONS.length - 1);
+  const activeLesson = ALL_BLOOD_LESSONS[safeLessonIdx];
 
+  const chapterLessonGroups = useMemo(
+    () =>
+      BLOOD_CHAPTERS.map((ch) => ({
+        chapter: ch,
+        lessons: ALL_BLOOD_LESSONS.map((lesson, idx) => ({ lesson, idx })).filter(
+          (item) => item.lesson.chapter === ch.id
+        ),
+      })),
+    []
+  );
+
+  const activeChapterIds = useMemo(
+    () =>
+      ALL_BLOOD_LESSONS.filter((l) => l.chapter === activeLesson.chapter).map((l) => l.id),
+    [activeLesson.chapter]
+  );
+
+  const persistCompletedLessons = (next: string[]) => {
+    setCompletedLessons(next);
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleMarkLessonComplete = (lessonId: string) => {
+    if (!completedLessons.includes(lessonId)) {
+      persistCompletedLessons([...completedLessons, lessonId]);
+    }
+  };
+
+  const handleToggleLessonComplete = () => {
+    if (completedLessons.includes(activeLesson.id)) {
+      persistCompletedLessons(completedLessons.filter((id) => id !== activeLesson.id));
+    } else {
+      persistCompletedLessons([...completedLessons, activeLesson.id]);
+    }
+  };
+
+  const handleSelectLesson = (idx: number) => {
+    setActiveLessonIdx(idx);
+    setTocOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResetProgress = () => {
+    if (mode === 'lessons') {
+      persistCompletedLessons([]);
+    } else {
+      setCompletedChallenges([]);
+      try {
+        localStorage.removeItem(CHALLENGE_KEY);
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const handleLessonQuizAnswer = (lessonId: string, correct: boolean) => {
+    const nextState = recordReviewAnswer(lessonId, correct);
+    setReviewState(nextState);
+  };
+
+  // Debugging Lab state
   const rawChallenge = DEBUGGING_CHALLENGES[activeChallengeIdx];
-  const challengeFa = lang === 'fa' ? CHALLENGES_FA[rawChallenge.id] : undefined;
-  const challenge = challengeFa ? { ...rawChallenge, ...challengeFa } : rawChallenge;
-
-  const chapters = lang === 'fa' ? CHAPTERS_FA : CHAPTERS;
+  const challenge =
+    lang === 'fa'
+      ? {
+          ...rawChallenge,
+          title: rawChallenge.titleFa,
+          brief: rawChallenge.briefFa,
+          checklist: rawChallenge.checklistFa,
+          hint: rawChallenge.hintFa,
+        }
+      : rawChallenge;
   const errorTranslator = lang === 'fa' ? PLAIN_ERROR_TRANSLATOR_FA : PLAIN_ERROR_TRANSLATOR;
+  const challengeAnalysis = useMemo(() => analyzeBlood(challengeCode), [challengeCode]);
+  const errorCount = challengeAnalysis.diagnostics.filter((d) => d.severity === 'error').length;
 
-  const activeStarter = mode === 'lessons' ? rawLesson.starterCode : rawChallenge.starterCode;
-  const activeSolution = mode === 'lessons' ? rawLesson.solutionCode : rawChallenge.solutionCode;
-  const activeId = mode === 'lessons' ? rawLesson.id : rawChallenge.id;
-
-  const analysis = useMemo(() => analyzeBlood(code), [code]);
-  const errorCount = analysis.diagnostics.filter((d) => d.severity === 'error').length;
-
-  const lessonTimelineStages: TimelineStage[] = chapters.map((ch) => ({
-    id: `ch-${ch.id}`,
-    num: `0${ch.id}`,
-    title: ch.title,
-    subtitle: ch.subtitle,
-    imageSrc: '',
-    imageAlt: '',
-    fallbackGradient: '',
-  }));
-
-  const lessonTimelineNodes: TimelineNode[] = BLOOD_LESSONS.map((l) => {
-    const fa = lang === 'fa' ? LESSONS_FA[l.id] : undefined;
-    return {
-      id: l.id,
-      stageId: `ch-${l.chapter}`,
-      num: l.number,
-      shortLabel: fa?.shortTitle ?? l.shortTitle,
-      fullTitle: fa?.title ?? l.title,
-      meta: fa?.duration ?? l.duration,
-      sublabel: fa?.concept ?? l.concept,
-    };
-  });
+  useEffect(() => {
+    setChallengeCode(rawChallenge.starterCode);
+    setShowHint(false);
+    setChallengeResult(null);
+    setShowTracer(false);
+    setActiveTraceLine(null);
+  }, [rawChallenge.starterCode]);
 
   const challengeTimelineStages: TimelineStage[] = [
     {
@@ -224,214 +264,268 @@ export function LearnView({
     },
   ];
 
-  const challengeTimelineNodes: TimelineNode[] = DEBUGGING_CHALLENGES.map((c) => {
-    const fa = lang === 'fa' ? CHALLENGES_FA[c.id] : undefined;
-    return {
-      id: c.id,
-      stageId: 'debug-lab',
-      num: c.number,
-      shortLabel: c.errorFocus.split(' · ')[0],
-      fullTitle: fa?.title ?? c.title,
-      meta: t.learn.difficulty[c.difficulty],
-      sublabel: c.errorFocus,
-    };
-  });
+  const challengeTimelineNodes: TimelineNode[] = DEBUGGING_CHALLENGES.map((c) => ({
+    id: c.id,
+    stageId: 'debug-lab',
+    num: c.number,
+    shortLabel: c.errorFocus.split(' · ')[0],
+    fullTitle: lang === 'fa' ? c.titleFa : c.title,
+    meta: t.learn.difficulty[c.difficulty],
+    sublabel: c.errorFocus,
+  }));
 
-  const activeBreakIt = mode === 'lessons' ? BREAK_IT_EXPERIMENTS[rawLesson.id] : undefined;
-  const activeCompare = mode === 'lessons' ? LANGUAGE_COMPARISONS[rawLesson.id] : undefined;
-
-  useEffect(() => {
-    setCode(activeStarter);
-    setShowHint(false);
-    setResult(null);
-    setShowTracer(false);
-    setActiveTraceLine(null);
-    setWalkStep(0);
-    setSelectedQuizOption(null);
-    setBrokenActive(false);
-    setShowCompare(false);
-  }, [activeStarter]);
-
-  const handleCheck = () => {
+  const handleCheckChallenge = () => {
     if (audioPrefs.enabled && audioPrefs.executionClick) {
       playExecutionClick(audioPrefs.volume);
     }
     setHitKey((k) => k + 1);
 
-    if (mode === 'lessons') {
-      const run = runBloodCode(code, rawLesson.mode);
-      const check = rawLesson.verify(run.stdout, run.ok, code);
-      const feedback =
-        lang === 'fa'
-          ? getLessonFeedbackFa(rawLesson.id, run.stdout, run.ok, code)
-          : check.feedback;
-      setResult({
-        passed: check.passed,
-        feedback,
-        stdout: run.stdout,
-        stderr: run.stderr,
-        trace: run.trace || [],
-      });
-      if (audioPrefs.enabled && audioPrefs.buildChimes) {
-        window.setTimeout(() => {
-          if (check.passed) playBuildSuccess(audioPrefs.volume);
-          else playBuildError(audioPrefs.volume);
-        }, 65);
-      }
-      if (check.passed && !completedLessons.includes(rawLesson.id)) {
-        const next = [...completedLessons, rawLesson.id];
-        setCompletedLessons(next);
-        try {
-          localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore
-        }
-      }
-    } else {
-      const run = runBloodCode(code, rawChallenge.mode);
-      const errCount = run.diagnostics.filter((d) => d.severity === 'error').length;
-      const passedCount = run.tests.filter((item) => item.passed).length;
-      const check = rawChallenge.verify({
-        ok: run.ok,
-        errorCount: errCount,
-        testsPassed: passedCount,
-        testsTotal: run.tests.length,
-        stdout: run.stdout,
-        code,
-      });
-      const feedback =
-        lang === 'fa'
-          ? getChallengeFeedbackFa(rawChallenge.id, {
-              ok: run.ok,
-              errorCount: errCount,
-              testsPassed: passedCount,
-              testsTotal: run.tests.length,
-              code,
-            })
-          : check.feedback;
-      const testsSummary =
-        run.tests.length > 0
-          ? lang === 'fa'
-            ? `${passedCount} از ${run.tests.length} تست پاس شد`
-            : `${passedCount}/${run.tests.length} tests passed`
-          : undefined;
-      setResult({
-        passed: check.passed,
-        feedback,
-        stdout: run.stdout,
-        stderr: run.stderr,
-        testsSummary,
-        trace: run.trace || [],
-      });
-      if (audioPrefs.enabled && audioPrefs.buildChimes) {
-        window.setTimeout(() => {
-          if (check.passed) playBuildSuccess(audioPrefs.volume);
-          else playBuildError(audioPrefs.volume);
-        }, 65);
-      }
-      if (check.passed && !completedChallenges.includes(rawChallenge.id)) {
-        const next = [...completedChallenges, rawChallenge.id];
-        setCompletedChallenges(next);
-        try {
-          localStorage.setItem(CHALLENGE_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore
-        }
+    const run = runBloodCode(challengeCode, rawChallenge.mode);
+    const errCount = run.diagnostics.filter(
+      (d) => d.severity === 'error' && d.code !== 'unsupported'
+    ).length;
+    const passedCount = run.tests.filter((item) => item.passed).length;
+    const check = rawChallenge.verify({
+      ok: run.ok,
+      errorCount: errCount,
+      testsPassed: passedCount,
+      testsTotal: run.tests.length,
+      stdout: run.stdout,
+      code: challengeCode,
+    });
+    const feedback = lang === 'fa' ? check.feedbackFa || check.feedback : check.feedback;
+    const testsSummary =
+      run.tests.length > 0
+        ? lang === 'fa'
+          ? `${passedCount} از ${run.tests.length} تست پاس شد`
+          : `${passedCount}/${run.tests.length} tests passed`
+        : undefined;
+    setChallengeResult({
+      passed: check.passed,
+      feedback,
+      stdout: run.stdout,
+      stderr: run.stderr,
+      testsSummary,
+      trace: run.trace || [],
+    });
+    if (audioPrefs.enabled && audioPrefs.buildChimes) {
+      window.setTimeout(() => {
+        if (check.passed) playBuildSuccess(audioPrefs.volume);
+        else playBuildError(audioPrefs.volume);
+      }, 65);
+    }
+    if (check.passed && !completedChallenges.includes(rawChallenge.id)) {
+      const next = [...completedChallenges, rawChallenge.id];
+      setCompletedChallenges(next);
+      try {
+        localStorage.setItem(CHALLENGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
       }
     }
   };
 
-  const handleResetProgress = () => {
-    if (mode === 'lessons') {
-      setCompletedLessons([]);
-      try {
-        localStorage.removeItem(PROGRESS_KEY);
-      } catch {
-        // Ignore
-      }
-    } else {
-      setCompletedChallenges([]);
-      try {
-        localStorage.removeItem(CHALLENGE_KEY);
-      } catch {
-        // Ignore
-      }
-    }
+  const progressPct = Math.round(
+    (completedLessons.length / Math.max(1, ALL_BLOOD_LESSONS.length)) * 100
+  );
+
+  const railChapters: ProgressRailChapter[] = useMemo(
+    () =>
+      chapterLessonGroups.map(({ chapter, lessons }) => ({
+        id: chapter.id,
+        code: chapter.code,
+        label: lang === 'fa' ? chapter.title.fa : chapter.title.en,
+        total: lessons.length,
+        done: lessons.filter(({ lesson }) => completedLessons.includes(lesson.id)).length,
+        isCurrent: chapter.id === activeLesson.chapter,
+      })),
+    [chapterLessonGroups, completedLessons, activeLesson.chapter, lang]
+  );
+
+  const handleSelectChapter = (chapterId: number) => {
+    const group = chapterLessonGroups.find((g) => g.chapter.id === chapterId);
+    if (!group || group.lessons.length === 0) return;
+    const firstUnfinished =
+      group.lessons.find(({ lesson }) => !completedLessons.includes(lesson.id)) ??
+      group.lessons[0];
+    handleSelectLesson(firstUnfinished.idx);
   };
 
-  const handleQuizAnswer = (idx: number) => {
-    setSelectedQuizOption(idx);
-    const isRight = idx === lesson.quiz.correctIndex;
-    const nextState = recordReviewAnswer(rawLesson.id, isRight);
-    setReviewState(nextState);
-    if (audioPrefs.enabled && isRight) {
-      playQuickFix(audioPrefs.volume);
-    }
-  };
+  const sidebarContent = (
+    <div className="space-y-5">
+      {/* Compact progress summary with restored slim crimson heartbeat rail */}
+      <div className="space-y-1.5 pb-3 border-b border-[#1f1f1f]">
+        <div className="flex items-center justify-between text-[11.5px] text-[#8a8a8a]">
+          <span>
+            {lang === 'fa'
+              ? `${completedLessons.length} از ${ALL_BLOOD_LESSONS.length} درس`
+              : `${completedLessons.length} / ${ALL_BLOOD_LESSONS.length} done`}
+          </span>
+          <span className="font-mono text-[#d1bc8c]">{progressPct}%</span>
+        </div>
+        <HeartbeatProgressRail
+          chapters={railChapters}
+          completedCount={completedLessons.length}
+          totalCount={ALL_BLOOD_LESSONS.length}
+          onSelectChapter={handleSelectChapter}
+          compact
+        />
+        {completedLessons.length > 0 && (
+          <button
+            type="button"
+            onClick={handleResetProgress}
+            className="text-[11px] text-[#686868] hover:text-[#dc1f3a] cursor-pointer"
+          >
+            {t.learn.clear}
+          </button>
+        )}
+      </div>
+
+      {/* Chapter groups */}
+      {chapterLessonGroups.map(({ chapter, lessons }) => {
+        const chDone = lessons.filter(({ lesson }) => completedLessons.includes(lesson.id)).length;
+        return (
+          <div key={chapter.id} className="space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2 px-1">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[#8a8a8a]">
+                {lang === 'fa' ? chapter.title.fa : chapter.title.en}
+              </span>
+              <span dir="ltr" className="font-mono text-[10px] text-[#686868] shrink-0">
+                {chDone}/{lessons.length}
+              </span>
+            </div>
+            <ul className="space-y-0.5">
+              {lessons.map(({ lesson, idx }) => {
+                const isActive = idx === safeLessonIdx;
+                const isDone = completedLessons.includes(lesson.id);
+                return (
+                  <li key={lesson.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectLesson(idx)}
+                      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-[2px] text-start text-[12.5px] leading-snug transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#dc1f3a]/15 text-white font-medium'
+                          : 'text-[#8a8a8a] hover:bg-[#141414] hover:text-[#e5e5e5]'
+                      }`}
+                    >
+                      <span
+                        className={`font-mono text-[10px] w-5 shrink-0 ${
+                          isActive ? 'text-[#dc1f3a]' : 'text-[#555555]'
+                        }`}
+                      >
+                        {lesson.number}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {lang === 'fa' ? lesson.shortTitle.fa : lesson.shortTitle.en}
+                      </span>
+                      {!lesson.simulatorRunnable && !isDone && (
+                        <span
+                          title={lang === 'fa' ? 'فقط Blood واقعی' : 'Real Blood only'}
+                          className="text-[9px] font-mono text-[#686868] shrink-0"
+                        >
+                          CLI
+                        </span>
+                      )}
+                      {isDone && (
+                        <Check className="w-3.5 h-3.5 text-[#d1bc8c] shrink-0" strokeWidth={2.2} />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
-    <section className="ink-container py-12 md:py-16 space-y-10 animate-panel-in">
-      {/* Header row with title + track tabs */}
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <h1 className="ink-section-title">
-            {mode === 'primer'
-              ? lang === 'fa'
-                ? 'درس صفر: قبل از شروع'
-                : 'BEFORE YOU START'
-              : mode === 'guided'
+    <section className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-8 animate-panel-in">
+      {/* Compact Header row with track tabs */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <h1 className="ink-section-title">
+              {mode === 'primer'
                 ? lang === 'fa'
-                  ? 'شروع سریع برای تازه‌کارها'
-                  : 'GUIDED TRACK'
-                : mode === 'lessons'
+                  ? 'درس صفر: قبل از شروع'
+                  : 'BEFORE YOU START'
+                : mode === 'guided'
                   ? lang === 'fa'
-                    ? t.learn.titleLessons
-                    : 'LEARN BLOOD'
-                  : mode === 'challenges'
+                    ? 'شروع سریع برای تازه‌کارها'
+                    : 'GUIDED TRACK'
+                  : mode === 'lessons'
                     ? lang === 'fa'
-                      ? t.learn.titleChallenges
-                      : 'DEBUGGING LAB'
-                    : mode === 'projects'
+                      ? t.learn.titleLessons
+                      : 'LEARN BLOOD'
+                    : mode === 'challenges'
                       ? lang === 'fa'
-                        ? 'مینی‌پروژه‌های آزاد'
-                        : 'MINI PROJECTS'
-                      : mode === 'review'
+                        ? t.learn.titleChallenges
+                        : 'DEBUGGING LAB'
+                      : mode === 'projects'
                         ? lang === 'fa'
-                          ? 'مرور فاصله‌دار'
-                          : 'SPACED REVIEW'
-                        : lang === 'fa'
-                          ? 'کارنامه و جمع‌بندی'
-                          : 'MASTERY SUMMARY'}
-          </h1>
-          <p className="text-[#8a8a8a]">
-            {mode === 'primer'
-              ? lang === 'fa'
-                ? 'مفاهیم پایه مثل LLVM، GC و تفاوت return با println به زبان ساده.'
-                : 'plain-language primer for LLVM, GC, memory safety, and core terms.'
-              : mode === 'guided'
+                          ? 'مینی‌پروژه‌های آزاد'
+                          : 'MINI PROJECTS'
+                        : mode === 'review'
+                          ? lang === 'fa'
+                            ? 'مرور فاصله‌دار'
+                            : 'SPACED REVIEW'
+                          : lang === 'fa'
+                            ? 'کارنامه و جمع‌بندی'
+                            : 'MASTERY SUMMARY'}
+            </h1>
+            <p className="text-[14px] text-[#8a8a8a]">
+              {mode === 'primer'
                 ? lang === 'fa'
-                  ? '۳ بخش کوتاه و کاربردی برای شروع از صفر.'
-                  : 'nine bite-sized steps across variables, functions, and safety rails.'
-                : mode === 'lessons'
+                  ? 'مفاهیم پایه مثل LLVM، GC و تفاوت return با write_out به زبان ساده.'
+                  : 'plain-language primer for LLVM, GC, memory safety, and core terms.'
+                : mode === 'guided'
                   ? lang === 'fa'
-                    ? `${BLOOD_LESSONS.length} درس قدم‌به‌قدم در ${chapters.length} فصل با تمرین زنده، مقایسه زبان‌ها و آزمایش خراب‌کردن کد.`
-                    : `${BLOOD_LESSONS.length} guided lessons across ${chapters.length} chapters with glossary, break-it drills, and Python/JS comparisons.`
-                  : mode === 'challenges'
+                    ? '۳ بخش کوتاه و کاربردی برای شروع از صفر.'
+                    : 'nine bite-sized steps across variables, functions, and safety rails.'
+                  : mode === 'lessons'
                     ? lang === 'fa'
-                      ? `${DEBUGGING_CHALLENGES.length} باگ واقعی کامپایلر برای حل کردن در مرورگر.`
-                      : `${DEBUGGING_CHALLENGES.length} realistic broken Blood snippets to repair against live checks.`
-                    : mode === 'projects'
+                      ? `${ALL_BLOOD_LESSONS.length} درس در ${BLOOD_CHAPTERS.length} فصل — از صفر تا نوشتن برنامه‌های واقعی Blood.`
+                      : `${ALL_BLOOD_LESSONS.length} lessons across ${BLOOD_CHAPTERS.length} chapters — from absolute zero to real Blood.`
+                    : mode === 'challenges'
                       ? lang === 'fa'
-                        ? `${MINI_PROJECTS.length} پروژه کوچک از صفحه خالی تا مهارت واقعی بنویسید.`
-                        : `${MINI_PROJECTS.length} blank-canvas projects to build and verify from scratch.`
-                      : mode === 'review'
+                        ? `${DEBUGGING_CHALLENGES.length} باگ واقعی کامپایلر برای حل کردن در مرورگر.`
+                        : `${DEBUGGING_CHALLENGES.length} realistic broken Blood snippets to repair against live checks.`
+                      : mode === 'projects'
                         ? lang === 'fa'
-                          ? 'سؤال‌های مرور هوشمندانه‌ای که بر اساس پاسخ‌های قبلی شما دوباره زمان‌بندی می‌شوند.'
-                          : 'offline spaced-repetition quiz cards scheduled automatically from your lesson answers.'
-                        : lang === 'fa'
-                          ? 'پیشرفت شما در تمام فصل‌ها، دیباگ و مینی‌پروژه‌ها به همراه خلاصه قابل چاپ.'
-                          : 'your readiness across every chapter, debug challenge, and mini-project.'}
-          </p>
+                          ? `${MINI_PROJECTS.length} پروژه کوچک از صفحه خالی تا مهارت واقعی بنویسید.`
+                          : `${MINI_PROJECTS.length} blank-canvas projects to build and verify from scratch.`
+                        : mode === 'review'
+                          ? lang === 'fa'
+                            ? 'سؤال‌های مرور هوشمندانه‌ای که بر اساس پاسخ‌های قبلی شما دوباره زمان‌بندی می‌شوند.'
+                            : 'offline spaced-repetition quiz cards scheduled automatically from your lesson answers.'
+                          : lang === 'fa'
+                            ? 'پیشرفت شما در تمام فصل‌ها، دیباگ و مینی‌پروژه‌ها به همراه خلاصه قابل چاپ.'
+                            : 'your readiness across every chapter, debug challenge, and mini-project.'}
+            </p>
+          </div>
+
+          {mode === 'lessons' && (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onOpenInPlayground(activeLesson.task.starter, `${activeLesson.id}.blood`)}
+                className="px-3 py-1.5 rounded-[2px] border border-[#2a2a2a] text-[12px] text-[#c7c7c7] hover:text-white hover:border-[#404040] cursor-pointer"
+              >
+                {lang === 'fa' ? 'باز کردن زمین بازی ↗' : 'Open playground ↗'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTocOpen(true)}
+                className="lg:hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-[2px] border border-[#2a2a2a] bg-[#141414] text-[12.5px] text-white cursor-pointer"
+              >
+                <Menu className="w-4 h-4" />
+                <span>{lang === 'fa' ? 'فهرست' : 'Chapters'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <InkTabs
@@ -454,8 +548,8 @@ export function LearnView({
               id: 'lessons',
               label:
                 lang === 'fa'
-                  ? `درس‌ها (${completedLessons.length}/${BLOOD_LESSONS.length})`
-                  : `CURRICULUM ${completedLessons.length}/${BLOOD_LESSONS.length}`,
+                  ? `درس‌ها (${completedLessons.length}/${ALL_BLOOD_LESSONS.length})`
+                  : `CURRICULUM ${completedLessons.length}/${ALL_BLOOD_LESSONS.length}`,
             },
             {
               id: 'challenges',
@@ -513,7 +607,7 @@ export function LearnView({
           onReviewStateChange={setReviewState}
           audioPrefs={audioPrefs}
           onOpenLesson={(lessonId) => {
-            const idx = BLOOD_LESSONS.findIndex((l) => l.id === lessonId);
+            const idx = ALL_BLOOD_LESSONS.findIndex((l) => l.id === lessonId);
             if (idx >= 0) {
               setActiveLessonIdx(idx);
               setMode('lessons');
@@ -527,7 +621,7 @@ export function LearnView({
           guidedDoneCount={guidedDoneCount}
           projectsDoneCount={projectsDoneCount}
           onJumpToLesson={(lessonId) => {
-            const idx = BLOOD_LESSONS.findIndex((l) => l.id === lessonId);
+            const idx = ALL_BLOOD_LESSONS.findIndex((l) => l.id === lessonId);
             if (idx >= 0) {
               setActiveLessonIdx(idx);
               setMode('lessons');
@@ -542,313 +636,127 @@ export function LearnView({
             )
           }
         />
-      ) : (
-        <div className="space-y-10">
-          {mode === 'lessons' ? (
-            <LearningPathTimeline
-              stages={lessonTimelineStages}
-              nodes={lessonTimelineNodes}
-              activeNodeId={rawLesson.id}
-              completedIds={completedLessons}
-              onSelectNode={(nodeId) => {
-                const idx = BLOOD_LESSONS.findIndex((l) => l.id === nodeId);
-                if (idx !== -1) setActiveLessonIdx(idx);
-              }}
-              eyebrowLabel={lang === 'fa' ? `مسیر ${BLOOD_LESSONS.length} درس کامل` : 'zero to Blood path'}
-              progressLabel={
-                lang === 'fa'
-                  ? `${completedLessons.length} از ${BLOOD_LESSONS.length} درس تمام شده`
-                  : `${completedLessons.length}/${BLOOD_LESSONS.length} ${t.learn.stepsSuffix}`
-              }
-              onClearProgress={handleResetProgress}
-              clearLabel={t.learn.clear}
-            />
-          ) : (
-            <LearningPathTimeline
-              stages={challengeTimelineStages}
-              nodes={challengeTimelineNodes}
-              activeNodeId={rawChallenge.id}
-              completedIds={completedChallenges}
-              onSelectNode={(nodeId) => {
-                const idx = DEBUGGING_CHALLENGES.findIndex((c) => c.id === nodeId);
-                if (idx !== -1) setActiveChallengeIdx(idx);
-              }}
-              eyebrowLabel={lang === 'fa' ? 'آزمایشگاه دیباگ' : 'debugging lab'}
-              progressLabel={
-                lang === 'fa'
-                  ? `${completedChallenges.length} از ${DEBUGGING_CHALLENGES.length} باگ حل شده`
-                  : `${completedChallenges.length}/${DEBUGGING_CHALLENGES.length} ${t.learn.fixedSuffix}`
-              }
-              onClearProgress={handleResetProgress}
-              clearLabel={t.learn.clear}
-            />
+      ) : mode === 'lessons' ? (
+        /* Clean benchmark layout: compact sticky side TOC (right in RTL, left in LTR) + full-width ~74ch prose */
+        <div className="flex items-start gap-8 lg:gap-10">
+          {/* Mobile / tablet drawer overlay */}
+          {tocOpen && (
+            <div className="fixed inset-0 z-50 lg:hidden flex">
+              <div
+                className="fixed inset-0 bg-black/70"
+                onClick={() => setTocOpen(false)}
+                aria-hidden="true"
+              />
+              <aside className="relative z-10 w-[280px] max-w-[85vw] h-full bg-[#0d0d0d] border-e border-[#242424] overflow-y-auto p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#e5e5e5]">
+                    {lang === 'fa' ? 'فهرست درس‌ها' : 'Chapters'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTocOpen(false)}
+                    className="p-1 text-[#8a8a8a] hover:text-white cursor-pointer"
+                    aria-label="Close chapters"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {sidebarContent}
+              </aside>
+            </div>
           )}
 
-          {/* Main two-column learning workspace */}
+          {/* Desktop sticky side TOC: automatically right in RTL/FA, left in LTR/EN */}
+          <aside className="hidden lg:block w-[260px] shrink-0 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto pe-4 border-e border-[#1f1f1f]">
+            {sidebarContent}
+          </aside>
+
+          {/* Main full-width readable lesson column */}
+          <div className="min-w-0 flex-1">
+            <LessonViewer
+              key={activeLesson.id}
+              lesson={activeLesson}
+              lessonIndex={safeLessonIdx}
+              totalLessons={ALL_BLOOD_LESSONS.length}
+              completedIds={completedLessons}
+              chapterLessonIds={activeChapterIds}
+              railChapters={railChapters}
+              onSelectChapter={handleSelectChapter}
+              isCompleted={completedLessons.includes(activeLesson.id)}
+              onToggleComplete={handleToggleLessonComplete}
+              onPrev={() => handleSelectLesson(Math.max(0, safeLessonIdx - 1))}
+              onNext={() =>
+                handleSelectLesson(Math.min(ALL_BLOOD_LESSONS.length - 1, safeLessonIdx + 1))
+              }
+              hasPrev={safeLessonIdx > 0}
+              hasNext={safeLessonIdx < ALL_BLOOD_LESSONS.length - 1}
+              onQuizAnswer={handleLessonQuizAnswer}
+              onMarkComplete={handleMarkLessonComplete}
+              onOpenInPlayground={onOpenInPlayground}
+              onOpenGlossary={onOpenGlossary}
+              audioPrefs={audioPrefs}
+            />
+          </div>
+        </div>
+      ) : (
+        /* Debugging Lab (interactive repair workspace) */
+        <div className="space-y-10">
+          <LearningPathTimeline
+            stages={challengeTimelineStages}
+            nodes={challengeTimelineNodes}
+            activeNodeId={rawChallenge.id}
+            completedIds={completedChallenges}
+            onSelectNode={(nodeId) => {
+              const idx = DEBUGGING_CHALLENGES.findIndex((c) => c.id === nodeId);
+              if (idx !== -1) setActiveChallengeIdx(idx);
+            }}
+            eyebrowLabel={lang === 'fa' ? 'آزمایشگاه دیباگ' : 'debugging lab'}
+            progressLabel={
+              lang === 'fa'
+                ? `${completedChallenges.length} از ${DEBUGGING_CHALLENGES.length} باگ حل شده`
+                : `${completedChallenges.length}/${DEBUGGING_CHALLENGES.length} ${t.learn.fixedSuffix}`
+            }
+            onClearProgress={handleResetProgress}
+            clearLabel={t.learn.clear}
+          />
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            {/* Left: Clean unboxed explanation prose */}
-            <div className="lg:col-span-5 space-y-7">
-              {mode === 'lessons' ? (
-                <>
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-3 text-[12px]">
-                      <Stamp seed={1}>
-                        {rawLesson.number}/{BLOOD_LESSONS.length}
-                      </Stamp>
-                      <span className="text-[#8a8a8a]">{lesson.chapterTitle}</span>
-                      <span className="text-[#686868]">· {lesson.duration}</span>
-                    </div>
-                    <h2 className="ink-section-title">
-                      <BidiText text={lesson.title} />
-                    </h2>
-                  </div>
+            <div className="lg:col-span-5 space-y-6">
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-3 text-[12px]">
+                  <Stamp seed={3}>{rawChallenge.number}</Stamp>
+                  <span className="text-[#8a8a8a]">{t.learn.difficulty[rawChallenge.difficulty]}</span>
+                  <span className="text-[#dc1f3a]" dir="ltr">{rawChallenge.errorFocus}</span>
+                </div>
+                <h2 className="ink-section-title">
+                  <BidiText text={challenge.title} />
+                </h2>
+              </div>
 
-                  <div className="space-y-4">
-                    {lesson.explanation.map((p, idx) => (
-                      <p key={idx} className="text-[#8a8a8a] leading-[1.75]">
-                        <AutoTermText text={p} onOpenGlossary={onOpenGlossary} />
-                      </p>
-                    ))}
-                  </div>
+              <p className="text-[#8a8a8a] leading-[1.75]">
+                <BidiText text={challenge.brief} />
+              </p>
 
-                  {/* Glossary (unboxed typographic list) */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] uppercase tracking-[0.05em] text-[#686868]">
-                        {t.learn.newWords}
-                      </p>
-                      {onOpenGlossary && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenGlossary('')}
-                          className="text-[11px] text-[#dc1f3a] hover:text-[#f23652] cursor-pointer"
-                        >
-                          {lang === 'fa' ? 'واژه‌نامه کامل ↗' : 'all terms ↗'}
-                        </button>
-                      )}
-                    </div>
-                    <dl className="space-y-2">
-                      {lesson.glossary.map((g) => (
-                        <div key={g.term} className="text-[13px] leading-relaxed">
-                          <dt dir="ltr" className="inline-block text-[#d1bc8c] font-medium me-2 blood-ltr">
-                            {g.term}
-                          </dt>
-                          <dd className="inline text-[#8a8a8a]">
-                            <BidiText text={g.meaning} />
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
+              <div className="space-y-2.5">
+                <p className="text-[11px] uppercase tracking-[0.05em] text-[#dc1f3a]">
+                  {t.learn.repairChecklist}
+                </p>
+                <ul className="space-y-2 text-[13px] text-[#ffffff]">
+                  {challenge.checklist.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <span className="text-[#dc1f3a]">▸</span>
+                      <BidiText text={item} />
+                    </li>
+                  ))}
+                </ul>
+                <p className="pt-1 text-[12px] text-[#686868]">
+                  {t.learn.liveCompilerStatus}{' '}
+                  <span className={errorCount > 0 ? 'text-[#dc1f3a]' : 'text-[#d1bc8c]'}>
+                    {errorCount} {errorCount === 1 ? t.learn.errorWord : t.learn.errorsWord}
+                  </span>
+                </p>
+              </div>
 
-                  {/* Optional Python / JS comparison (collapsed by default) */}
-                  {activeCompare && (
-                    <div className="space-y-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowCompare((s) => !s)}
-                        className="flex items-center gap-2 text-[11px] uppercase tracking-[0.05em] text-[#8a8a8a] hover:text-white cursor-pointer"
-                      >
-                        <span className="text-[#dc1f3a]">{showCompare ? '▾' : '▸'}</span>
-                        <span>
-                          {lang === 'fa'
-                            ? 'از Python یا JS می‌آیید؟ (مقایسه اختیاری)'
-                            : 'coming from Python or JS?'}
-                        </span>
-                      </button>
-
-                      {showCompare && (
-                        <div className="bg-[#141414] rounded-[2px] p-4 space-y-3 animate-panel-in">
-                          <InkTabs
-                            ariaLabel="Language comparison"
-                            activeId={compareLang}
-                            onChange={setCompareLang}
-                            tabs={[
-                              { id: 'python', label: 'PYTHON' },
-                              { id: 'js', label: 'JAVASCRIPT' },
-                            ]}
-                          />
-                          <pre
-                            dir="ltr"
-                            className="bg-[#0a0a0a] rounded-[2px] px-3 py-2.5 text-[12px] text-[#a8a195] overflow-x-auto blood-ltr"
-                          >
-                            {compareLang === 'python' ? activeCompare.python : activeCompare.js}
-                          </pre>
-                          <p className="text-[12px] text-[#8a8a8a] leading-[1.6]">
-                            <BidiText
-                              text={lang === 'fa' ? activeCompare.noteFa : activeCompare.noteEn}
-                            />
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Line-by-line walkthrough */}
-                  <div className="space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowWalkthrough((s) => !s)}
-                      className="flex items-baseline gap-3 text-[11px] uppercase tracking-[0.05em] text-[#ffffff] hover:text-[#dc1f3a] cursor-pointer"
-                    >
-                      <span>{t.learn.walkthrough}</span>
-                      <span className="text-[#686868]">
-                        {walkStep + 1}/{lesson.walkthrough.length} ({showWalkthrough ? t.learn.hide : t.learn.show})
-                      </span>
-                    </button>
-                    {showWalkthrough && (
-                      <div className="space-y-2">
-                        {lesson.walkthrough.map((w, idx) => {
-                          const active = idx === walkStep;
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => setWalkStep(idx)}
-                              className={`w-full text-start px-3 py-2 rounded-[2px] transition-colors cursor-pointer ${
-                                active ? 'bg-[#141414]' : 'hover:bg-[#141414]/60'
-                              }`}
-                            >
-                              <code
-                                dir="ltr"
-                                className={`block text-[12px] truncate blood-ltr ${
-                                  active ? 'text-[#dc1f3a]' : 'text-[#a8a195]'
-                                }`}
-                              >
-                                {w.line}
-                              </code>
-                              {active && (
-                                <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#ffffff]">
-                                  <BidiText text={w.meaning} />
-                                </p>
-                              )}
-                            </button>
-                          );
-                        })}
-                        <div className="flex items-center justify-between pt-1 text-[12px]">
-                          <button
-                            type="button"
-                            disabled={walkStep === 0}
-                            onClick={() => setWalkStep((s) => Math.max(0, s - 1))}
-                            className="text-[#8a8a8a] hover:text-[#ffffff] disabled:opacity-30 cursor-pointer"
-                          >
-                            {t.learn.prevLine}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={walkStep === lesson.walkthrough.length - 1}
-                            onClick={() => setWalkStep((s) => Math.min(lesson.walkthrough.length - 1, s + 1))}
-                            className="text-[#dc1f3a] hover:text-[#f23652] disabled:opacity-30 cursor-pointer"
-                          >
-                            {t.learn.nextLine}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Quick check */}
-                  <div className="space-y-3">
-                    <p className="text-[11px] uppercase tracking-[0.05em] text-[#686868]">
-                      {t.learn.quickCheck}
-                    </p>
-                    <p className="text-[13.5px] text-[#ffffff]">
-                      <BidiText text={lesson.quiz.question} />
-                    </p>
-                    <div className="space-y-1.5">
-                      {lesson.quiz.options.map((opt, idx) => {
-                        const picked = selectedQuizOption === idx;
-                        const isRight = idx === lesson.quiz.correctIndex;
-                        const hasPersian = /[\u0600-\u06FF]/.test(opt);
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            dir={hasPersian ? undefined : 'ltr'}
-                            onClick={() => handleQuizAnswer(idx)}
-                            className={`w-full ${hasPersian ? 'text-start' : 'text-left'} rounded-[2px] px-3 py-2 text-[12.5px] transition-colors cursor-pointer ${
-                              picked
-                                ? isRight
-                                  ? 'bg-[#141414] text-[#d1bc8c]'
-                                  : 'bg-[#141414] text-[#dc1f3a]'
-                                : 'bg-[#141414]/60 text-[#8a8a8a] hover:bg-[#141414] hover:text-[#ffffff]'
-                            }`}
-                          >
-                            <span className="mr-2">{picked ? (isRight ? '✓' : '×') : '▸'}</span>
-                            <BidiText text={opt} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {selectedQuizOption !== null && (
-                      <p className="text-[12.5px] text-[#8a8a8a]">
-                        <span
-                          className={
-                            selectedQuizOption === lesson.quiz.correctIndex
-                              ? 'text-[#d1bc8c] font-medium me-1.5'
-                              : 'text-[#dc1f3a] font-medium me-1.5'
-                          }
-                        >
-                          {selectedQuizOption === lesson.quiz.correctIndex ? t.learn.correct : t.learn.notQuite}
-                        </span>
-                        <BidiText text={lesson.quiz.explanation} />
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Your turn */}
-                  <div className="space-y-1.5">
-                    <p className="text-[12px] uppercase tracking-[0.05em] text-[#dc1f3a]">
-                      {t.learn.yourTurn}
-                    </p>
-                    <p className="text-[#ffffff]">
-                      <BidiText text={lesson.task} />
-                    </p>
-                    <p className="text-[12.5px] text-[#686868]">
-                      {t.learn.remember} <BidiText text={lesson.keyTakeaway} />
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-3 text-[12px]">
-                      <Stamp seed={3}>{rawChallenge.number}</Stamp>
-                      <span className="text-[#8a8a8a]">{t.learn.difficulty[rawChallenge.difficulty]}</span>
-                      <span className="text-[#dc1f3a]" dir="ltr">{rawChallenge.errorFocus}</span>
-                    </div>
-                    <h2 className="ink-section-title">
-                      <BidiText text={challenge.title} />
-                    </h2>
-                  </div>
-
-                  <p className="text-[#8a8a8a] leading-[1.75]">
-                    <BidiText text={challenge.brief} />
-                  </p>
-
-                  <div className="space-y-2.5">
-                    <p className="text-[11px] uppercase tracking-[0.05em] text-[#dc1f3a]">
-                      {t.learn.repairChecklist}
-                    </p>
-                    <ul className="space-y-2 text-[13px] text-[#ffffff]">
-                      {challenge.checklist.map((item) => (
-                        <li key={item} className="flex items-start gap-2.5">
-                          <span className="text-[#dc1f3a]">▸</span>
-                          <BidiText text={item} />
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="pt-1 text-[12px] text-[#686868]">
-                      {t.learn.liveCompilerStatus}{' '}
-                      <span className={errorCount > 0 ? 'text-[#dc1f3a]' : 'text-[#d1bc8c]'}>
-                        {errorCount} {errorCount === 1 ? t.learn.errorWord : t.learn.errorsWord}
-                      </span>
-                    </p>
-                  </div>
-                </>
-              )}
-
-              {/* Help links + break-it drill */}
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px]">
                 <button
                   type="button"
@@ -857,132 +765,64 @@ export function LearnView({
                 >
                   {showHint ? t.learn.hideHint : t.learn.needHint}
                 </button>
-                {activeBreakIt && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (brokenActive) {
-                        setCode(activeStarter);
-                        setBrokenActive(false);
-                        setResult(null);
-                      } else {
-                        setCode(activeBreakIt.brokenCode);
-                        setBrokenActive(true);
-                        setResult(null);
-                        setHitKey((k) => k + 1);
-                      }
-                    }}
-                    className="text-[#d1bc8c] hover:text-white cursor-pointer"
-                  >
-                    {brokenActive
-                      ? lang === 'fa'
-                        ? 'برگرداندن کد سالم'
-                        : 'restore code'
-                      : lang === 'fa'
-                        ? 'عمداً خرابش کن'
-                        : 'break it'}
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setBrokenActive(false);
-                    setCode(activeSolution);
-                  }}
+                  onClick={() => setChallengeCode(rawChallenge.solutionCode)}
                   className="text-[#8a8a8a] hover:text-[#ffffff] cursor-pointer"
                 >
                   {t.learn.showAnswer}
                 </button>
                 <button
                   type="button"
-                  onClick={() => onOpenInPlayground(code, `${activeId}.blood`)}
+                  onClick={() => onOpenInPlayground(challengeCode, `${rawChallenge.id}.blood`)}
                   className="text-[#dc1f3a] hover:text-[#f23652] cursor-pointer"
                 >
                   {t.learn.openInPlayground} ↗
                 </button>
               </div>
 
-              {brokenActive && activeBreakIt && (
-                <div className="bg-[#141414] rounded-[2px] px-4 py-3 text-[12.5px] space-y-1.5 animate-panel-in">
-                  <Stamp seed={4} tone="crimson" hit>
-                    {lang === 'fa' ? 'حالت آزمایش خطا' : 'BREAK-IT MODE'}
-                  </Stamp>
-                  <p className="text-[#8a8a8a] pt-1">
-                    <BidiText
-                      text={lang === 'fa' ? activeBreakIt.expectFa : activeBreakIt.expectEn}
-                    />
-                  </p>
-                </div>
-              )}
-
               {showHint && (
                 <p className="bg-[#141414] rounded-[2px] px-4 py-3 text-[12.5px] text-[#d1bc8c]">
-                  <BidiText text={mode === 'lessons' ? lesson.hint : challenge.hint} />
+                  <BidiText text={challenge.hint} />
                 </p>
               )}
 
               <div className="flex items-center justify-between pt-2 text-[13px]">
-                {mode === 'lessons' ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={activeLessonIdx === 0}
-                      onClick={() => setActiveLessonIdx((i) => Math.max(0, i - 1))}
-                      className="text-[#8a8a8a] hover:text-[#ffffff] disabled:opacity-30 cursor-pointer"
-                    >
-                      {isRtl ? '→ ' : '← '}
-                      {t.learn.prevStep}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={activeLessonIdx === BLOOD_LESSONS.length - 1}
-                      onClick={() => setActiveLessonIdx((i) => Math.min(BLOOD_LESSONS.length - 1, i + 1))}
-                      className="text-[#dc1f3a] hover:text-[#f23652] disabled:opacity-30 cursor-pointer"
-                    >
-                      {t.learn.nextStep}
-                      {isRtl ? ' ←' : ' →'}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      disabled={activeChallengeIdx === 0}
-                      onClick={() => setActiveChallengeIdx((i) => Math.max(0, i - 1))}
-                      className="text-[#8a8a8a] hover:text-[#ffffff] disabled:opacity-30 cursor-pointer"
-                    >
-                      {isRtl ? '→ ' : '← '}
-                      {t.learn.prev}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={activeChallengeIdx === DEBUGGING_CHALLENGES.length - 1}
-                      onClick={() =>
-                        setActiveChallengeIdx((i) => Math.min(DEBUGGING_CHALLENGES.length - 1, i + 1))
-                      }
-                      className="text-[#dc1f3a] hover:text-[#f23652] disabled:opacity-30 cursor-pointer"
-                    >
-                      {t.learn.nextChallenge}
-                      {isRtl ? ' ←' : ' →'}
-                    </button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  disabled={activeChallengeIdx === 0}
+                  onClick={() => setActiveChallengeIdx((i) => Math.max(0, i - 1))}
+                  className="text-[#8a8a8a] hover:text-[#ffffff] disabled:opacity-30 cursor-pointer"
+                >
+                  {isRtl ? '→ ' : '← '}
+                  {t.learn.prev}
+                </button>
+                <button
+                  type="button"
+                  disabled={activeChallengeIdx === DEBUGGING_CHALLENGES.length - 1}
+                  onClick={() =>
+                    setActiveChallengeIdx((i) => Math.min(DEBUGGING_CHALLENGES.length - 1, i + 1))
+                  }
+                  className="text-[#dc1f3a] hover:text-[#f23652] disabled:opacity-30 cursor-pointer"
+                >
+                  {t.learn.nextChallenge}
+                  {isRtl ? ' ←' : ' →'}
+                </button>
               </div>
             </div>
 
-            {/* Right: Sticky interactive editor demo window */}
-            <div className="lg:col-span-7 lg:sticky lg:top-8 ink-demo-window">
+            <div className="lg:col-span-7 ink-demo-window">
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#141414]">
                 <span dir="ltr" className="text-[12px] text-[#8a8a8a] blood-ltr">
-                  {activeId}.blood
+                  {rawChallenge.id}.blood
                 </span>
                 <div className="flex items-center gap-4 text-[12px]">
                   <AudioSettingsPopover prefs={audioPrefs} onChange={onAudioPrefsChange} />
                   <button
                     type="button"
                     onClick={() => {
-                      setCode(activeStarter);
-                      setResult(null);
+                      setChallengeCode(rawChallenge.starterCode);
+                      setChallengeResult(null);
                     }}
                     className="text-[#8a8a8a] hover:text-[#ffffff] cursor-pointer"
                   >
@@ -990,29 +830,29 @@ export function LearnView({
                   </button>
                   <button
                     type="button"
-                    onClick={handleCheck}
+                    onClick={handleCheckChallenge}
                     className="ink-crimson-btn px-3 py-1 text-[12px] uppercase tracking-[0.04em] cursor-pointer"
                   >
-                    {mode === 'lessons' ? t.learn.runAndCheck : t.learn.verifyFix}
+                    {t.learn.verifyFix}
                   </button>
                 </div>
               </div>
 
               <div className="h-[360px]">
                 <BloodCodeEditor
-                  value={code}
-                  onChange={setCode}
-                  diagnostics={analysis.diagnostics}
-                  onRunShortcut={handleCheck}
+                  value={challengeCode}
+                  onChange={setChallengeCode}
+                  diagnostics={challengeAnalysis.diagnostics}
+                  onRunShortcut={handleCheckChallenge}
                   onApplyQuickFix={(diag) => {
                     if (!diag.quickFix) return;
                     if (audioPrefs.enabled) playQuickFix(audioPrefs.volume);
-                    setCode(diag.quickFix.apply(code));
+                    setChallengeCode(diag.quickFix.apply(challengeCode));
                   }}
                   workspaceSymbols={{
-                    functions: analysis.functions,
-                    enums: analysis.enums,
-                    structs: analysis.structs,
+                    functions: challengeAnalysis.functions,
+                    enums: challengeAnalysis.enums,
+                    structs: challengeAnalysis.structs,
                   }}
                   onKeyClick={
                     audioPrefs.enabled && audioPrefs.keyClicks
@@ -1026,9 +866,9 @@ export function LearnView({
               </div>
 
               <div className="bg-[#141414] px-4 py-4 space-y-3 text-[12.5px]">
-                {analysis.diagnostics.length > 0 && (
+                {challengeAnalysis.diagnostics.length > 0 && (
                   <div className="space-y-2">
-                    {analysis.diagnostics.slice(0, 3).map((d) => (
+                    {challengeAnalysis.diagnostics.slice(0, 3).map((d) => (
                       <div key={d.id} className="space-y-1">
                         <p dir="ltr" className="text-[#dc1f3a] blood-ltr">
                           {d.code} · line {d.line}: {d.message}
@@ -1043,51 +883,31 @@ export function LearnView({
                   </div>
                 )}
 
-                {result ? (
+                {challengeResult ? (
                   <div key={hitKey} className="space-y-3 animate-panel-in">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <Stamp seed={result.passed ? 2 : 3} tone={result.passed ? 'white' : 'crimson'} hit>
-                            {result.passed ? t.learn.stepComplete : t.learn.almostThere}
+                          <Stamp seed={challengeResult.passed ? 2 : 3} tone={challengeResult.passed ? 'white' : 'crimson'} hit>
+                            {challengeResult.passed ? t.learn.stepComplete : t.learn.almostThere}
                           </Stamp>
-                          {result.testsSummary && (
-                            <span className="text-[#8a8a8a] text-[12px]">{result.testsSummary}</span>
+                          {challengeResult.testsSummary && (
+                            <span className="text-[#8a8a8a] text-[12px]">{challengeResult.testsSummary}</span>
                           )}
                         </div>
                         <p className="text-[#ffffff] pt-1" dir={isRtl ? 'rtl' : 'ltr'}>
-                          <BidiText text={result.feedback} />
+                          <BidiText text={challengeResult.feedback} />
                         </p>
                       </div>
-
-                      {result.passed && mode === 'lessons' && activeLessonIdx < BLOOD_LESSONS.length - 1 && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveLessonIdx((i) => i + 1)}
-                          className="ink-crimson-btn px-3 py-1.5 text-[12px] whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          {t.learn.continueToStep} {BLOOD_LESSONS[activeLessonIdx + 1].number}
-                        </button>
-                      )}
-
-                      {result.passed && mode === 'lessons' && activeLessonIdx === BLOOD_LESSONS.length - 1 && (
-                        <button
-                          type="button"
-                          onClick={() => setMode('challenges')}
-                          className="ink-crimson-btn px-3 py-1.5 text-[12px] whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          {t.learn.tryDebugging}
-                        </button>
-                      )}
                     </div>
 
-                    {result.stdout.length > 0 && (
+                    {challengeResult.stdout.length > 0 && (
                       <pre dir="ltr" className="text-[#d1bc8c] whitespace-pre-wrap blood-ltr pt-1">
-                        {result.stdout.join('\n')}
+                        {challengeResult.stdout.join('\n')}
                       </pre>
                     )}
 
-                    {result.trace.length > 0 && (
+                    {challengeResult.trace.length > 0 && (
                       <div className="pt-2 space-y-3">
                         <button
                           type="button"
@@ -1102,21 +922,21 @@ export function LearnView({
                           <span className="text-[#dc1f3a]">{showTracer ? '▾' : '▸'}</span>
                           <span>
                             {lang === 'fa'
-                              ? `ردیابی قدم‌به‌قدم (${result.trace.length} گام)`
-                              : `step-through trace (${result.trace.length} steps)`}
+                              ? `ردیابی قدم‌به‌گام (${challengeResult.trace.length} گام)`
+                              : `step-through trace (${challengeResult.trace.length} steps)`}
                           </span>
                         </button>
 
                         {showTracer && (
                           <div className="bg-[#0a0a0a] rounded-[2px] p-3.5 animate-panel-in">
                             <StepTracerPanel
-                              trace={result.trace}
-                              stdout={result.stdout}
+                              trace={challengeResult.trace}
+                              stdout={challengeResult.stdout}
                               onJumpToLine={(line) =>
                                 setJumpTarget({ line, col: 1, nonce: Date.now() })
                               }
                               onActiveLineChange={setActiveTraceLine}
-                              onRunProgram={handleCheck}
+                              onRunProgram={handleCheckChallenge}
                             />
                           </div>
                         )}
@@ -1124,9 +944,7 @@ export function LearnView({
                     )}
                   </div>
                 ) : (
-                  <p className="text-[#686868]">
-                    {mode === 'lessons' ? t.learn.promptLessons : t.learn.promptChallenges}
-                  </p>
+                  <p className="text-[#686868]">{t.learn.promptChallenges}</p>
                 )}
               </div>
             </div>

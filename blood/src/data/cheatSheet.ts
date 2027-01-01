@@ -19,183 +19,136 @@ export const CHEAT_CATEGORIES: Array<'All' | CheatCategory> = [
 
 export const BLOOD_CHEAT_SHEET: CheatEntry[] = [
   {
+    id: 'hello-frame',
+    category: 'Basics',
+    title: 'Print text (v0.0.30)',
+    note: 'println does not exist (unbound_name). Use std.sys.Stdio.write_out.',
+    code: `namespace t
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
+}`,
+  },
+  {
     id: 'bindings',
     category: 'Basics',
-    title: 'Bindings & mutability',
-    note: 'Bindings are immutable by default. Unused mut triggers W0104.',
-    code: `let name = "Blood"
-let mut count: i64 = 0
-count += 1`,
+    title: 'Bindings (let)',
+    note: 'Local let bindings are mutable by default. Never write let mut (old_syntax).',
+    code: `let score: u64 = 10
+score += 5
+let name = "Ada"`,
   },
   {
     id: 'interpolation',
     category: 'Basics',
     title: 'String interpolation',
-    note: 'Use $ident for locals or ${expr} for field access and expressions.',
-    code: `let msg = "exit $code for \${user.name}"`,
+    note: 'Use $ident for locals, ${expr} for fields/math, and $$ for literal $.',
+    code: `let msg = "$name scored \${score + 1} ($$10)"`,
   },
   {
     id: 'functions',
     category: 'Basics',
-    title: 'Function signatures',
-    note: 'Explicit parameter and return types; last expression returns implicitly.',
-    code: `pub fn add(a: i64, b: i64) -> i64 {
-    a + b
-}`,
+    title: 'Functions',
+    note: 'Last expression returns implicitly; needs/fails go after -> T.',
+    code: `pub fn double(n: u64) -> u64 { n * 2 }`,
   },
   {
-    id: 'control-flow',
+    id: 'loops',
     category: 'Basics',
-    title: 'Loops & conditionals',
-    note: 'Half-open range loops (start..end) and expression-friendly if/else.',
+    title: 'for loop',
+    note: 'Half-open a..b or inclusive a..=b. Omit binder type.',
     code: `for step in 1..4 {
-    if step == 2 {
-        println("midway")
-    }
+    std.sys.Stdio.write_out("step $step\\n")?
 }`,
   },
   {
     id: 'structs',
     category: 'Types',
-    title: 'Structs & literals',
-    note: 'Named fields with dot access and shorthand construction.',
-    code: `struct User {
-    id: i64,
+    title: 'struct & methods',
+    note: 'Companion fn Type.method enables dot calls. Add mut to edit fields.',
+    code: `struct Player {
     name: str
+    points: u64 = 0
 }
 
-let ada = User { id: 42, name: "Ada" }`,
+pub fn Player.add(mut p: Player, n: u64) { p.points += n }`,
   },
   {
     id: 'enums',
     category: 'Types',
-    title: 'Enums with payloads',
-    note: 'Prefix variant literals with a dot; attach named payloads.',
-    code: `enum Build {
-    .Queued,
-    .Passed,
-    .Failed(code: i32)
-}`,
-  },
-  {
-    id: 'match',
-    category: 'Types',
-    title: 'Exhaustive match',
-    note: 'Compiler emits E0204 when any enum variant is unhandled.',
-    code: `match state {
-    .Queued => "waiting",
-    .Passed => "ok",
-    .Failed(code) => "exit $code",
-}`,
-  },
-  {
-    id: 'needs',
-    category: 'Effects',
-    title: 'Declare capabilities (needs)',
-    note: 'List external resources on the signature to avoid E0101.',
-    code: `fn read_cfg() -> str needs { std.sys.Fs } fails { FsError } {
-    std.sys.Fs.read_text("app.toml") ?? ""
-}`,
-  },
-  {
-    id: 'provide',
-    category: 'Effects',
-    title: 'Scoped injection (provide)',
-    note: 'Swap real disk, clock, or HTTP backends with deterministic doubles.',
-    code: `provide { std.sys.MemFs } {
-    std.sys.write_text("mode.txt", "release")?
-    let mode = std.sys.Fs.read_text("mode.txt") ?? "dev"
-}`,
-  },
-  {
-    id: 'providers',
-    category: 'Effects',
-    title: 'Common test providers',
-    note: 'Standard capability-to-provider pairs built into Blood.',
-    code: `// std.sys.Fs   -> std.sys.MemFs
-// std.http     -> http.Call.Loopback
-// std.clock    -> std.clock.Fake
-// std.env      -> std.env.MemEnv
-// std.rand     -> std.rand.Seeded`,
-  },
-  {
-    id: 'fails',
-    category: 'Errors',
-    title: 'Propagate (?) or fallback (??)',
-    note: 'Unhandled fallible calls trigger E0312. Handle inline explicitly.',
-    code: `fn parse_port(raw: str) -> i64 fails { ParseError } {
-    let port = std.num.parse_i64(raw.trim()) ?? 8080
-    return port
-}`,
-  },
-  {
-    id: 'errors-map',
-    category: 'Errors',
-    title: 'Error code guide',
-    note: 'Click any diagnostic code in the Playground to open its manual.',
-    code: `// E0101  Missing capability in needs
-// E0204  Non-exhaustive match arm
-// E0312  Unhandled fails error
-// E0408  Unprovided service in test
-// E0501  Unmatched delimiter
-// E0602  Type mismatch`,
-  },
-  {
-    id: 'tests',
-    category: 'Testing',
-    title: 'Tests & assertions',
-    note: 'Run with `blood test`. Wrap capability calls inside provide.',
-    code: `test "parses configured port" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("port.txt", "4096")?
-        assert std.sys.Fs.exists("port.txt")
+    title: 'enum & exhaustive match',
+    note: 'Declare variants without leading dots; match with .Variant.',
+    code: `enum Door {
+    Open
+    Closed
+}
+
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+        .Closed => "closed",
     }
 }`,
   },
   {
-    id: 'clock-test',
-    category: 'Testing',
-    title: 'Deterministic clock test',
-    note: 'Freeze and advance time with std.clock.Fake.',
-    code: `provide { std.clock.Fake } {
-    std.clock.Fake.set(1000)
-    let t0 = std.clock.now_ms()
-    std.clock.Fake.set(1425)
-    assert std.clock.now_ms() - t0 == 425
-}`,
-  },
-  {
-    id: 'else-if',
-    category: 'Basics',
-    title: 'Multi-branch else if chains',
-    note: 'Chain conditions inline with `} else if cond {` and finish with `} else {`.',
-    code: `if score >= 90 {
-    println("A")
-} else if score >= 75 {
-    println("B")
-} else {
-    println("C")
-}`,
-  },
-  {
-    id: 'string-list-helpers',
+    id: 'option',
     category: 'Types',
-    title: 'String & list helpers',
-    note: 'Split, replace, check prefix/suffix, pop from lists, and join items cleanly.',
-    code: `let parts = "a,b,c".split(",")
-let fixed = "hi world".replace("world", "blood")
-let last = parts.pop()
-let csv = parts.join(" | ")`,
+    title: 'Option<T>',
+    note: 'Prefix .Some/.None in expressions (bare Some/None fail unbound_name).',
+    code: `let q: Option<u64> = .Some(42)
+let p: Option<u64> = .None
+let v = p ?? 0`,
   },
   {
-    id: 'rand-seeded',
+    id: 'vec-map',
+    category: 'Types',
+    title: 'Vec<T> & Map<K, V>',
+    note: 'Use [] for empty Vec; Map.new() and .lookup(k) for safe Option reads.',
+    code: `let xs: Vec<u64> = []
+xs.push(10)
+let scores: Map<str, u64> = Map.new()
+scores.insert("ada", 80)`,
+  },
+  {
+    id: 'strings',
+    category: 'Types',
+    title: 'Strings (str)',
+    note: 'No + on strings and no .to_lower(). Use .push() and std.text.ascii_lower_str.',
+    code: `let s = "  Blood  ".trim()
+s.push("!")`,
+  },
+  {
+    id: 'effects',
+    category: 'Effects',
+    title: 'service & layer',
+    note: 'Declare external access in needs; supply layers bare in provide.',
+    code: `pub service Greeter default Greeter.Plain {
+    fn greet(name: str) -> str;
+}
+pub layer Greeter.Plain: Greeter {
+    fn greet(name: str) -> str { "hi $name" }
+}`,
+  },
+  {
+    id: 'failures',
+    category: 'Errors',
+    title: 'fails, fail, ?, ??, catch',
+    note: 'Avoid silent catch { _ => 0 } (SilentCatch). Forward rest with _ => ?.',
+    code: `struct TooBig { n: u64 }
+fn checked(n: u64) -> u64 fails { TooBig } {
+    if n > 100 { fail TooBig { n } } else { n }
+}
+let val = checked(200) ?? 100`,
+  },
+  {
+    id: 'testing',
     category: 'Testing',
-    title: 'Deterministic randomness (Seeded)',
-    note: 'Seed std.rand inside provide so random logic stays reproducible in tests.',
-    code: `provide { std.rand.Seeded } {
-    std.rand.Seeded.seed(42)
-    let roll = std.rand.int(1, 7)
-    assert roll >= 1 && roll < 7
+    title: 'test & Clock.Fixed / MemFs',
+    note: 'Use std.sys.Clock.Fixed (not std.clock.Fake) and std.sys.MemFs.',
+    code: `test "fixed clock starts at zero" {
+    provide { std.sys.Clock.Fixed } {
+        assert std.sys.Clock.now() == 0
+    }
 }`,
   },
 ];

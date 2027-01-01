@@ -182,10 +182,10 @@ export function RunnableDocSnippet({
         <div key={hitKey} className="bg-[#141414] rounded-[2px] px-4 py-3 space-y-2 animate-panel-in text-[12.5px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Stamp seed={result.ok ? 2 : 3} tone={result.ok ? 'white' : 'crimson'} hit>
-              {result.ok ? (result.mode === 'test' ? 'PASS' : 'EXIT 0') : `EXIT ${result.exitCode}`}
+              {result.ok ? (result.mode === 'test' ? 'SIMULATED PASS' : 'SIMULATED OK') : `EXIT ${result.exitCode}`}
             </Stamp>
             <span className="text-[#686868] tabular-nums">
-              blood {result.mode} · {result.durationMs}ms
+              simulator · {result.mode} · {result.durationMs}ms
             </span>
           </div>
 

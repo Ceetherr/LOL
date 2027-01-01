@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Check, Download, WifiOff } from 'lucide-react';
 import { BLOOD_PRESETS } from './data/presets';
 import { BLOOD_DOCS } from './data/docs';
 import { BLOOD_LESSONS } from './data/lessons';
@@ -14,7 +14,11 @@ import { ExamplesView } from './components/ExamplesView';
 import { SyntaxCheatSheetDrawer } from './components/SyntaxCheatSheetDrawer';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
 import { BackupModal } from './components/BackupModal';
+import { InstallAppModal } from './components/InstallAppModal';
 import { InkFilterDefs } from './components/InkPrimitives';
+import { BloodLogo } from './components/BloodLogo';
+import { BLOOD_VERSION } from './lib/bloodMeta';
+import { usePwaInstall } from './lib/usePwaInstall';
 import { loadAudioPrefs, playQuickFix, saveAudioPrefs, type AudioPrefs } from './lib/audioFeedback';
 import { decodeWorkspaceFromHash, type WorkspaceFile } from './lib/workspaceShare';
 import { LanguageProvider, useI18n } from './lib/i18n';
@@ -29,44 +33,40 @@ function buildWorkspaceForPreset(presetId: string): { files: WorkspaceFile[]; ac
 
   if (preset.id === 'service-layer') {
     const f1: WorkspaceFile = {
-      id: 'ws-users',
-      name: 'users.blood',
-      code: `// Domain model and HTTP capability contract
-struct User {
-    id: i64,
-    name: str,
-    role: str
+      id: 'ws-door',
+      name: 'door.blood',
+      code: `namespace t
+
+// Domain state modeled without dots in enum declaration (Blood v0.0.30)
+enum Door {
+    Open
+    Closed
 }
 
-fn fetch_profile(url: str) -> str needs { std.http } fails { HttpError } {
-    let body = std.http.get(url) ?? "{}"
-    return body
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+        .Closed => "closed",
+    }
 }`,
     };
     const f2: WorkspaceFile = {
       id: 'ws-main',
       name: 'main.blood',
-      code: `// Entry point consuming users.blood inside a loopback provider
-fn main() -> i64 {
-    let ada = User { id: 42, name: "Ada", role: "maintainer" }
-    println("Loaded user: \${ada.name} (#\${ada.id})")
+      code: `namespace t
 
-    provide { http.Call.Loopback } {
-        let resp = fetch_profile("http://local/users/42") ?? "{}"
-        println(resp)
-    }
-    return 0
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${label(.Open)}\\n")?
 }`,
     };
     const f3: WorkspaceFile = {
       id: 'ws-test',
-      name: 'users_test.blood',
-      code: `// Isolated test suite running without real network calls
-test "fetches profile via loopback without network" {
-    provide { http.Call.Loopback } {
-        let resp = fetch_profile("http://local/users/42") ?? "{}"
-        assert resp.contains("200")
-    }
+      name: 'door_test.blood',
+      code: `namespace t
+
+test "labels door states" {
+    assert label(.Open) == "open"
+    assert label(.Closed) == "closed"
 }`,
     };
     return { files: [f1, f2, f3], activeFileId: f2.id };
@@ -83,7 +83,7 @@ test "fetches profile via loopback without network" {
 function AppShell() {
   const { lang, toggleLang, t } = useI18n();
   const restored = useMemo(() => decodeWorkspaceFromHash(window.location.hash), []);
-  const initialPreset = BLOOD_PRESETS[2]; // Fs & MemFs Test
+  const initialPreset = BLOOD_PRESETS[0]; // Hello Blood (verified v0.0.30)
   const initialWs = useMemo(
     () =>
       restored
@@ -97,7 +97,6 @@ function AppShell() {
   const [learnMode, setLearnMode] = useState<
     'primer' | 'guided' | 'lessons' | 'challenges' | 'projects' | 'review' | 'mastery'
   >('lessons');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [activePresetId, setActivePresetId] = useState(initialWs.presetId);
   const [workspaceFiles, setWorkspaceFiles] = useState<WorkspaceFile[]>(initialWs.files);
@@ -110,7 +109,18 @@ function AppShell() {
   const [drawerQuery, setDrawerQuery] = useState('');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => loadAudioPrefs());
+  const { canPromptNative, isInstalled, offlineReady, isOnline, promptNativeInstall } =
+    usePwaInstall();
+
+  const handleInstallClick = () => {
+    if (canPromptNative) {
+      promptNativeInstall().catch(() => setInstallModalOpen(true));
+    } else {
+      setInstallModalOpen(true);
+    }
+  };
 
   useEffect(() => {
     const syncAudio = () => setAudioPrefs(loadAudioPrefs());
@@ -158,7 +168,6 @@ function AppShell() {
 
   const navigate = (next: View) => {
     setView(next);
-    setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -262,6 +271,19 @@ function AppShell() {
         icon: 'action',
         run: () => setBackupOpen(true),
       },
+      ...(!isInstalled
+        ? [
+            {
+              id: 'act-install-app',
+              group: 'Actions' as const,
+              label: lang === 'fa' ? 'نصب اپ و حالت آفلاین' : 'Install app & offline mode',
+              hint: 'PWA',
+              keywords: 'install app offline pwa home screen نصب اپ آفلاین',
+              icon: 'action' as const,
+              run: () => handleInstallClick(),
+            },
+          ]
+        : []),
       {
         id: 'act-audio',
         group: 'Actions',
@@ -284,7 +306,7 @@ function AppShell() {
         group: 'Navigation',
         label: lang === 'fa' ? 'درس صفر: مفاهیم پایه (قبل از شروع)' : 'Before You Start (Lesson 00)',
         hint: '00',
-        keywords: 'beginner llvm gc llm wasm memory return println primer',
+        keywords: 'beginner gc wasm memory return write_out primer',
         icon: 'nav',
         run: () => {
           setLearnMode('primer');
@@ -296,7 +318,7 @@ function AppShell() {
         group: 'Navigation',
         label: lang === 'fa' ? 'شروع سریع (۹ تمرین)' : 'Guided Beginner Track',
         hint: '9',
-        keywords: 'zero hero beginner guided variables functions safety rails',
+        keywords: 'zero hero beginner guided variables functions match tests',
         icon: 'nav',
         run: () => {
           setLearnMode('guided');
@@ -308,7 +330,7 @@ function AppShell() {
         group: 'Navigation',
         label: t.palette.actions.learnLessons,
         hint: String(BLOOD_LESSONS.length),
-        keywords: 'tutorial curriculum learn lists while ownership enum errors clock http env capstone',
+        keywords: 'tutorial curriculum learn struct enum option vec map needs provide fails',
         icon: 'nav',
         run: () => {
           setLearnMode('lessons');
@@ -320,7 +342,7 @@ function AppShell() {
         group: 'Navigation',
         label: t.palette.actions.debugging,
         hint: String(DEBUGGING_CHALLENGES.length),
-        keywords: 'fix errors practice E0101 E0204 E0408 debug memenv rand',
+        keywords: 'fix errors practice unbound_name service_wiring old_syntax match debug',
         icon: 'debug',
         run: () => {
           setLearnMode('challenges');
@@ -410,56 +432,68 @@ function AppShell() {
       <InkFilterDefs />
       <div aria-hidden="true" className="ink-grain-overlay" />
 
-      {/* Header: subtle ← LOL hub link on start side, tiny grey links on end side */}
-      <header className="w-full pt-5 pb-3">
-        <div className="ink-container flex items-center justify-between gap-5">
-          <a
-            href={LOL_HUB_URL}
-            rel="noreferrer"
-            title={lang === 'fa' ? 'بازگشت به سایت مرجع LOL' : 'Back to LOL — Learn Out Loud hub'}
-            className="text-[12px] text-[#686868] hover:text-[#ffffff] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-          >
-            <span aria-hidden="true" dir="ltr">
-              {lang === 'fa' ? '→' : '←'}
-            </span>
-            <span dir="ltr" className="uppercase tracking-[0.06em]">
+      {/* Sticky two-tier minimal editorial header */}
+      <header className="sticky top-0 z-40 w-full bg-[#0a0a0a]/95 backdrop-blur-sm border-b border-[#191919]">
+        {/* Tier 1: Primary utility row matching LOL / TypeScript header style */}
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 h-12 flex items-center justify-between gap-4">
+          <div dir="ltr" className="flex items-center gap-2 whitespace-nowrap shrink-0 blood-ltr">
+            <a
+              href={LOL_HUB_URL}
+              rel="noreferrer"
+              title={lang === 'fa' ? 'بازگشت به سایت مرجع LOL' : 'Back to LOL — Learn Out Loud hub'}
+              className="font-mono text-[12.5px] uppercase tracking-[0.06em] text-[#686868] hover:text-[#ffffff] transition-colors"
+            >
               lol
+            </a>
+            <span aria-hidden="true" className="font-mono text-[12px] text-[#383838]">
+              /
             </span>
-          </a>
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="inline-flex items-center gap-2 font-mono text-[13.5px] font-semibold tracking-tight text-[#ffffff] hover:text-[#dc1f3a] transition-colors cursor-pointer bg-transparent border-0 p-0"
+            >
+              <BloodLogo size={18} className="shrink-0" />
+              <span>Blood</span>
+            </button>
+          </div>
 
-          <nav
-            className="hidden md:flex items-center gap-6 text-[12px] tracking-[0.02em]"
-            aria-label="Primary navigation"
-          >
-            {navItems.map((item) => {
-              const active = view === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigate(item.id)}
-                  className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                    lang === 'en' ? 'lowercase' : ''
-                  } ${
-                    active
-                      ? 'text-[#ffffff]'
-                      : 'text-[#8a8a8a] hover:text-[#ffffff]'
-                  }`}
-                >
-                  {active ? (
-                    <span className="border-b border-[#dc1f3a] pb-0.5">{item.label}</span>
-                  ) : (
-                    item.label
-                  )}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-5 text-[12px] tracking-[0.02em]">
+            <nav
+              className="hidden md:flex items-center gap-6"
+              aria-label="Primary navigation"
+            >
+              {navItems.map((item) => {
+                const active = view === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(item.id)}
+                    className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      lang === 'en' ? 'lowercase' : ''
+                    } ${
+                      active
+                        ? 'text-[#ffffff]'
+                        : 'text-[#8a8a8a] hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {active ? (
+                      <span className="border-b border-[#dc1f3a] pb-0.5">{item.label}</span>
+                    ) : (
+                      item.label
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
             <button
               type="button"
               onClick={toggleLang}
               aria-label="Toggle language between Persian and English"
               dir="ltr"
-              className="whitespace-nowrap shrink-0 cursor-pointer py-1 px-1.5 text-[12px] blood-ltr transition-colors border-b border-transparent hover:border-[#dc1f3a]"
+              className="whitespace-nowrap shrink-0 cursor-pointer py-0.5 px-1 text-[12px] blood-ltr transition-colors border-b border-transparent hover:border-[#dc1f3a]"
             >
               <span className={lang === 'fa' ? 'text-[#ffffff] font-bold' : 'text-[#686868]'}>
                 FA
@@ -469,6 +503,7 @@ function AppShell() {
                 EN
               </span>
             </button>
+
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
@@ -478,73 +513,53 @@ function AppShell() {
             >
               ⌘k
             </button>
-          </nav>
 
-          {/* Compact mobile header links */}
-          <div className="flex md:hidden items-center gap-4 text-[12px]">
-            <button
-              type="button"
-              onClick={toggleLang}
-              aria-label="Toggle language between Persian and English"
-              dir="ltr"
-              className="whitespace-nowrap shrink-0 cursor-pointer py-1 px-1.5 text-[12px] blood-ltr transition-colors border-b border-transparent hover:border-[#dc1f3a]"
-            >
-              <span className={lang === 'fa' ? 'text-[#ffffff] font-bold' : 'text-[#686868]'}>
-                FA
-              </span>
-              <span className="mx-1 text-[#686868]">/</span>
-              <span className={lang === 'en' ? 'text-[#ffffff] font-bold' : 'text-[#686868]'}>
-                EN
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label="Toggle navigation menu"
-              onClick={() => setMobileMenuOpen((o) => !o)}
-              className="inline-flex items-center justify-center w-9 h-9 text-[#8a8a8a] hover:text-[#ffffff] cursor-pointer"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                aria-label={lang === 'fa' ? 'نصب اپ' : 'Install app'}
+                title={
+                  lang === 'fa'
+                    ? 'نصب اپ Blood برای استفادهٔ آفلاین'
+                    : 'Install Blood app for offline reading'
+                }
+                className="inline-flex items-center gap-1.5 text-[12px] text-[#8a8a8a] hover:text-[#ffffff] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {lang === 'fa' ? 'نصب اپ' : 'Install app'}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Mobile navigation drawer */}
-        {mobileMenuOpen && (
-          <nav
-            className="md:hidden ink-container pt-3 pb-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px] animate-panel-in"
-            aria-label="Mobile navigation"
-          >
-            {navItems.map((item) => {
-              const active = view === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigate(item.id)}
-                  className={`py-1 cursor-pointer transition-colors ${
-                    lang === 'en' ? 'lowercase' : ''
-                  } ${
-                    active
-                      ? 'text-[#dc1f3a] font-medium'
-                      : 'text-[#8a8a8a] hover:text-[#ffffff]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setPaletteOpen(true);
-              }}
-              className="py-1 text-[#686868] hover:text-[#ffffff] cursor-pointer"
-            >
-              {t.footer.commands}
-            </button>
-          </nav>
-        )}
+        {/* Tier 2: Secondary mobile navigation row */}
+        <nav
+          className="flex md:hidden flex-wrap justify-center gap-x-4 gap-y-1.5 border-t border-[#141414] px-4 py-2 text-[12px]"
+          aria-label="Mobile navigation"
+        >
+          {navItems.map((item) => {
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigate(item.id)}
+                className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  lang === 'en' ? 'lowercase' : ''
+                } ${
+                  active
+                    ? 'text-[#dc1f3a] font-medium'
+                    : 'text-[#8a8a8a] hover:text-[#ffffff]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       {/* Main viewport */}
@@ -619,6 +634,35 @@ function AppShell() {
 
       <BackupModal open={backupOpen} onClose={() => setBackupOpen(false)} />
 
+      <InstallAppModal
+        open={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+        canPromptNative={canPromptNative}
+        onNativeInstall={() => {
+          promptNativeInstall()
+            .then((accepted) => {
+              if (accepted) setInstallModalOpen(false);
+            })
+            .catch(() => undefined);
+        }}
+        offlineReady={offlineReady}
+        isOnline={isOnline}
+      />
+
+      {!isOnline && (
+        <div
+          role="status"
+          className="fixed bottom-4 start-4 z-50 inline-flex items-center gap-2 rounded-[2px] border border-[#3a1f24] bg-[#140d0e] px-3 py-1.5 text-[12px] text-[#d1bc8c] shadow-lg"
+        >
+          <WifiOff className="w-3.5 h-3.5 text-[#dc1f3a]" />
+          <span>
+            {lang === 'fa'
+              ? 'حالت آفلاین — محتوای ذخیره‌شده در حال استفاده‌ست'
+              : 'Offline mode — using cached copy'}
+          </span>
+        </div>
+      )}
+
       {/* Footer: tiny centered grey text */}
       <footer className="mt-20 py-10">
         <div className="ink-container flex flex-col items-center text-center gap-3 text-[12px] text-[#686868]">
@@ -691,9 +735,31 @@ function AppShell() {
           </div>
           <p className="text-[#686868]">
             {lang === 'fa' ? (
-              <>Blood — {t.footer.tagline}</>
+              <>
+                <bdi dir="ltr">Blood</bdi> — {t.footer.tagline}
+              </>
             ) : (
-              <>Blood — interactive learning guide &amp; browser compiler playground</>
+              <>Blood — interactive learning guide &amp; browser simulator</>
+            )}
+          </p>
+          <p className="text-[11.5px] text-[#686868] flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <span>
+              {lang === 'fa' ? (
+                <>
+                  <bdi dir="ltr">Blood</bdi> توی مرحله <bdi dir="ltr">pre-alpha</bdi> هست؛ درس‌ها برای نسخه{' '}
+                  <bdi dir="ltr">{BLOOD_VERSION}</bdi> نوشته شدن.
+                </>
+              ) : (
+                `Blood is pre-alpha; lessons written for ${BLOOD_VERSION}.`
+              )}
+            </span>
+            {offlineReady && (
+              <span className="inline-flex items-center gap-1 text-[#d1bc8c]/90">
+                <Check className="w-3 h-3" strokeWidth={2.5} />
+                <span>
+                  {lang === 'fa' ? 'آماده برای استفادهٔ آفلاین' : 'Ready offline'}
+                </span>
+              </span>
             )}
           </p>
         </div>

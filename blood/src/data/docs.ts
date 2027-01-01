@@ -24,131 +24,131 @@ export const BLOOD_DOCS: DocSection[] = [
     id: 'overview',
     path: 'docs/guide/overview.md',
     group: 'Language',
-    title: 'Overview & Design Goals',
-    summary: 'A systems programming language built for fast incremental feedback, memory safety without lifetimes, and explicit capabilities.',
+    title: 'Overview & Design Goals (v0.0.30)',
+    summary: 'Pre-alpha systems language built around explicit services, Zero-RC ownership, and store-backed incremental checking.',
     paragraphs: [
-      'Blood compiles to native code via LLVM and to WebAssembly without a garbage collector. Its query-based incremental store skips unchanged definitions and unaffected tests, keeping edit-check-test loops sub-second even on large repositories.',
-      'Side effects and error contracts live directly in function signatures via needs and fails clauses, making code readable in isolation and enabling deterministic tests without mock frameworks.',
+      'Blood is pre-alpha (lessons written for v0.0.30). Every program consists of `.blood` files starting with a dotted `namespace`. Blood has no `import` statements — use qualified paths (or `@prelude` items like `Vec`, `Option`, `Result`, `Map`, `Set`).',
+      'External capabilities live in `needs { ... }` and are supplied with `provide { ... }`. Failures live in `fails { ... }` and are handled with `?`, `??`, or `catch`.',
     ],
     table: {
-      headers: ['Property', 'Design'],
+      headers: ['Property', 'Real v0.0.30 Design'],
       rows: [
-        ['Memory safety', 'Compile-time ownership without lifetime syntax'],
-        ['Side effects', 'Explicit needs { ... } & provide { ... } blocks'],
-        ['Error model', 'Typed fails { ... } with ? and ?? operators'],
-        ['Testing', 'Built-in test runner, MemFs, Fake clock, shrinking'],
-        ['Targets', 'Native (LLVM) and WebAssembly'],
+        ['Status', 'Pre-alpha (v0.0.30); no back-compat before 1.0'],
+        ['Output', 'std.sys.Stdio.write_out("...\\n")?'],
+        ['Local bindings', 'let (mutable by default; let mut rejected)'],
+        ['Services', 'needs { ... } & provide { ... }'],
+        ['Failures', 'fails { ... } with fail, ?, ??, catch'],
+        ['Testing', 'test / assert, std.sys.Clock.Fixed, std.sys.MemFs'],
       ],
     },
     examples: [
       {
-        label: 'Quick entry point',
+        label: 'Verified v0.0.30 entry point',
         presetId: 'hello-blood',
-        code: `fn greet(name: str, count: i64) -> str {
-    return "Hello, $name ($count builds queued)"
-}
+        code: `namespace t
 
-fn main() -> i64 {
-    println(greet("Blood", 3))
-    return 0
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
       },
     ],
   },
   {
     id: 'syntax',
-    path: 'docs/language/syntax.md',
+    path: 'docs/guide/syntax.md',
     group: 'Language',
     title: 'Syntax, Types & Bindings',
-    summary: 'Immutable-by-default bindings, primitive numeric types, structs, and string interpolation.',
+    summary: 'let bindings, primitive types, comments, strings, and functions in v0.0.30.',
     paragraphs: [
-      'Declare immutable bindings with let and opt into mutation with let mut. Marking a binding mut when it is never reassigned emits warning W0104.',
-      'Strings support direct interpolation using $identifier and arbitrary expression interpolation with ${expr}. Numeric primitives include signed (i8..i128), unsigned (u8..u128), and floating-point (f32, f64) types.',
+      'Local variables declared with `let` are mutable by default until borrowed. Writing `let mut` is rejected with `old_syntax` (`Code.OldSyntax`).',
+      'Single-line comments use `//` (`///` for docs). Block comments `/* */` are refused. Strings support `$name`, `${expr}`, and `$$` (no `+` on strings, no `.to_lower()`).',
     ],
     table: {
-      headers: ['Type', 'Description', 'Example'],
+      headers: ['Write', 'Avoid'],
       rows: [
-        ['i64 / i32', 'Signed integer types', '42, -12, 100i32'],
-        ['u64 / u8', 'Unsigned integer types', '4096u64, 255u8'],
-        ['f64 / f32', 'IEEE 754 floating point', '3.14, 0.5f32'],
-        ['str / String', 'UTF-8 text with interpolation', '"exit $code"'],
-        ['bool', 'Boolean literal', 'true, false'],
+        ['let i: u64 = 0', 'let mut i: u64 = 0'],
+        ['std.sys.Stdio.write_out("...\\n")?', 'println("...")'],
+        ['// comment', '/* block comment */'],
+        ['s.len() / s.push("!")', 's.len / s + "!"'],
+        ['x.to_u64()', 'x as u64'],
       ],
     },
     examples: [
       {
-        label: 'Structs & interpolation',
-        code: `struct Point {
-    x: i64,
-    y: i64
-}
+        label: 'Verified variables & interpolation',
+        presetId: 'variables',
+        code: `namespace t
 
-fn main() -> i64 {
-    let origin = Point { x: 0, y: 0 }
-    let mut step = 1
-    step += 2
-    println("Point (\${origin.x}, \${origin.y}) step=$step")
-    return 0
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let score: u64 = 10
+    score += 5
+    let name = "Ada"
+    std.sys.Stdio.write_out("$name scored $score\\n")?
 }`,
       },
     ],
   },
   {
     id: 'match',
-    path: 'docs/language/match.md',
+    path: 'docs/guide/enums-match.md',
     group: 'Language',
-    title: 'Enums & Exhaustive Match',
-    summary: 'Sum types with optional named payloads and compiler-verified exhaustiveness.',
+    title: 'Enums, Option & Exhaustive Match',
+    summary: 'Declare variants without dots; construct and match with leading-dot .Variant.',
     paragraphs: [
-      'Enum variants are referenced with a leading dot (for example .Queued or .Failed(code: 2)). When matching over an enum value, Blood verifies every variant is handled or covered by a wildcard _ arm.',
-      'Missing even a single variant raises compiler error E0204 naming the exact missing cases so refactors stay airtight.',
+      'Declare enum variants without a leading dot (`Open`, `Closed`). Construct and match them with a leading dot (`.Open`, `.Closed`). Single-field named variants use positional syntax (`.Paid(42)`, `.Some(v)`).',
+      'In expressions, bare `Some(v)` and `None` are rejected with `unbound_name`. Always write `.Some(v)` / `.None` (or `Option.Some(v)` / `Option<u64>.None`).',
     ],
     examples: [
       {
-        label: 'Build state machine',
+        label: 'Verified enum & match',
         presetId: 'exhaustive-match',
-        code: `enum Build {
-    .Queued,
-    .Passed,
-    .Failed(code: i32)
+        code: `namespace t
+
+enum Door {
+    Open
+    Closed
 }
 
-fn label(b: Build) -> str {
-    match b {
-        .Queued => "waiting",
-        .Passed => "done",
-        .Failed(code) => "exit $code",
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+        .Closed => "closed",
     }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${label(.Open)}\\n")?
 }`,
       },
     ],
   },
   {
     id: 'effects',
-    path: 'docs/effects/needs.md',
+    path: 'docs/effects/needs-fails.md',
     group: 'Effects',
-    title: 'Capabilities & needs',
-    summary: 'Declare filesystem, HTTP, clock, and environment dependencies right in the signature.',
+    title: 'Services (needs) & Failures (fails)',
+    summary: 'Place needs { ... } and fails { ... } after -> T on every function signature.',
     paragraphs: [
-      'Any function invoking a platform capability must declare that service in its needs { ... } clause. Calling std.sys.Fs.read_text inside a pure function triggers E0101.',
-      'Because capability requirements propagate transitively up the call stack, you can inspect any function signature to understand every external resource it may touch.',
+      'Anything outside your program is a service declared in `needs { ... }`. Common std services include `std.sys.Stdio`, `std.sys.Fs`, `std.sys.Clock`, `std.sys.Env`, and `std.sys.Host`.',
+      'Typed failures are declared in `fails { ... }`, raised with `fail`, propagated with `?`, defaulted with `??`, and handled explicitly with `catch`. Avoid silent catch-alls (`_ => ()`), which trigger `SilentCatch` / `EmptyCatchSwallow`.',
     ],
-    table: {
-      headers: ['Capability', 'Test Provider', 'Common APIs'],
-      rows: [
-        ['std.sys.Fs', 'std.sys.MemFs', 'read_text, write_text, exists'],
-        ['std.http', 'http.Call.Loopback', 'get, post, put, delete'],
-        ['std.clock', 'std.clock.Fake', 'now_ms, now, sleep'],
-        ['std.env', 'std.env.MemEnv', 'get, set'],
-      ],
-    },
     examples: [
       {
-        label: 'Explicit Fs & error contract',
-        presetId: 'fs-memfs-test',
-        code: `fn page_size() -> u64 needs { std.sys.Fs } fails { FsError, ParseError } {
-    let text = std.sys.Fs.read_text("page_size.txt") ?? "25"
-    std.num.parse_u64(text.trim()) ?? 25
+        label: 'Typed failure & fallback (unverified)',
+        presetId: 'error-propagation',
+        code: `namespace t
+
+struct TooBig {
+    n: u64
+}
+
+fn checked(n: u64) -> u64 fails { TooBig } {
+    if n > 100 { fail TooBig { n } } else { n }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let val = checked(200) ?? 100
+    std.sys.Stdio.write_out("$val\\n")?
 }`,
       },
     ],
@@ -157,32 +157,21 @@ fn label(b: Build) -> str {
     id: 'provide',
     path: 'docs/effects/provide.md',
     group: 'Effects',
-    title: 'Dependency Injection & provide',
-    summary: 'Swap real platform services for in-memory test doubles at any lexical boundary.',
+    title: 'Layers & provide',
+    summary: 'Swap real system services for std.sys.Clock.Fixed, std.sys.MemFs, or custom layers.',
     paragraphs: [
-      'The provide { ... } { ... } block satisfies capability requirements for every expression executed inside its scope. In tests, provide { std.sys.MemFs } isolates disk operations to memory with zero cleanup scripts.',
-      'If a test calls a function with needs { std.sys.Fs } outside a matching provide block, the checker reports E0408 with a quick fix to wrap the call.',
+      'Single-service layers are written bare: `provide { std.sys.Clock.Fixed }`, `provide { std.sys.Stdio.Null }`, `provide { std.sys.MemFs }`. Reserve `Service = Layer` for disambiguation.',
+      'A `service` may declare a `default` layer. Calling a service operation without declaring it in `needs` or providing a layer fails with `service_wiring`.',
     ],
     examples: [
       {
-        label: 'In-memory filesystem test',
-        presetId: 'fs-memfs-test',
-        code: `test "read the page size from a file" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("page_size.txt", "4096")?
-        assert page_size() == 4096
-    }
-}`,
-      },
-      {
-        label: 'Deterministic clock test',
+        label: 'Fixed clock in test (unverified)',
         presetId: 'clock-testing',
-        code: `test "measures elapsed time deterministically" {
-    provide { std.clock.Fake } {
-        std.clock.Fake.set(1000)
-        let started = std.clock.now_ms()
-        std.clock.Fake.set(1425)
-        assert elapsed_ms(started) == 425
+        code: `namespace t
+
+test "fixed clock starts at zero" {
+    provide { std.sys.Clock.Fixed } {
+        assert std.sys.Clock.now() == 0
     }
 }`,
       },
@@ -192,60 +181,64 @@ fn label(b: Build) -> str {
     id: 'cli',
     path: 'docs/toolchain/cli.md',
     group: 'Toolchain',
-    title: 'CLI & Incremental Toolchain',
-    summary: 'Core commands for scaffolding, sub-second checking, running tests, and migrations.',
+    title: 'Real Blood CLI (v0.0.30)',
+    summary: 'Official commands for creating, checking, running, inspecting, and testing .blood projects.',
     paragraphs: [
-      'The blood CLI keeps a local incremental store in .blood so repeated checks and tests only analyze the dependency cone affected by your latest edit.',
+      'Run real compiler checks locally using the `blood` CLI (requires Clang 16+ for native builds). Single-file scripts run directly with `blood run file.blood`.',
     ],
     commands: [
-      { cmd: 'curl -fsSL https://blood-lang.org/install.sh | sh', desc: 'Install the Blood CLI toolchain' },
-      { cmd: 'blood new my_service', desc: 'Scaffold a new project with default test setup' },
-      { cmd: 'blood check', desc: 'Incremental type, capability, and exhaustiveness check' },
-      { cmd: 'blood test', desc: 'Run tests, skipping unaffected suites automatically' },
-      { cmd: 'blood run', desc: 'Compile and execute fn main()' },
-      { cmd: 'blood rewrite --to latest', desc: 'Apply automated syntax migrations across releases' },
+      { cmd: 'blood --version', desc: 'Print installed Blood version' },
+      { cmd: 'blood new app', desc: 'Create a new Blood project' },
+      { cmd: 'blood run file.blood', desc: 'Compile and run a standalone .blood script' },
+      { cmd: 'blood check', desc: 'Type-check and verify capabilities without running' },
+      { cmd: 'blood test', desc: 'Run test blocks (exits 2 on 0 matches)' },
+      { cmd: 'blood map --sig std/FILE.blood', desc: 'Print public signatures in a std file' },
+      { cmd: 'blood guide std', desc: 'Print everyday std signatures offline' },
     ],
     examples: [
       {
-        label: 'Typical loop',
-        code: `// Run check, then test with scoped providers
-$ blood check
-blood check: ok (4 fn, 1 enum, 2 test) in 0.4ms
+        label: 'Verified built-in test',
+        presetId: 'unit-test',
+        code: `namespace t
 
-$ blood test
-PASS  reads configured page size from file (0.3ms)
-PASS  falls back to default when file is missing (0.2ms)`,
+fn add(a: u64, b: u64) -> u64 { a + b }
+
+test "adds two numbers" {
+    assert add(2, 3) == 5
+}`,
       },
     ],
   },
   {
     id: 'errors',
-    path: 'docs/reference/errors.md',
+    path: 'docs/reference/diagnostics.md',
     group: 'Reference',
-    title: 'Diagnostic Error Codes',
-    summary: 'Concise compiler diagnostics designed for instant human and automated repair.',
+    title: 'Real Diagnostic Names',
+    summary: 'Blood v0.0.30 reports named diagnostics instead of E0101-style numeric codes.',
     paragraphs: [
-      'Every diagnostic pairs a stable error code with the exact line/column span, a plain explanation, and an actionable fix hint. Click any error code inside the Playground to jump straight here.',
+      'Real Blood diagnostics use descriptive names such as `unbound_name`, `service_wiring`, `old_syntax`, and `type_mismatch` — not numeric `E0101` / `E0204` codes.',
     ],
     table: {
-      headers: ['Code', 'Severity', 'Meaning', 'Resolution'],
+      headers: ['Diagnostic', 'Meaning', 'Common fix'],
       rows: [
-        ['E0101', 'Error', 'Missing capability in needs', 'Add needs { Cap } to fn signature'],
-        ['E0204', 'Error', 'Non-exhaustive match', 'Handle listed enum variants or add _ =>'],
-        ['E0312', 'Error', 'Unhandled fails error', 'Add ? with fails {} or ?? fallback'],
-        ['E0408', 'Error', 'Unprovided service in test', 'Wrap call in provide { Provider }'],
-        ['E0501', 'Error', 'Unmatched delimiter', 'Match opening/closing (), {}, or []'],
-        ['E0502', 'Error', 'Unterminated string literal', 'Close the string with "'],
-        ['E0602', 'Error', 'Type mismatch', 'Align binding/return type with expression'],
-        ['W0104', 'Warning', 'Unused mut binding', 'Remove mut keyword from let binding'],
+        ['unbound_name', 'Name does not exist in scope (e.g. println, bare Some)', 'Use std.sys.Stdio.write_out / .Some(x)'],
+        ['service_wiring', 'Missing service in needs or provide block', 'Add needs { std.sys.Stdio } or provide { ... }'],
+        ['old_syntax', 'Deprecated syntax such as let mut', 'Use plain let (mutable by default)'],
+        ['type_mismatch', 'Value type does not match expected slot', 'Match types or convert with .to_u64()'],
+        ['invalid_error_type', 'Error in fails { E } does not support Discard', 'Use a discardable struct/enum error type'],
+        ['bounds_check', 'Runtime trap indexing past end of Vec/slice', 'Use .get_cloned(i) or .get_view(i)'],
+        ['SilentCatch', 'Warning: catch-all silently drops failures', 'Name error types and forward rest with _ => ?'],
       ],
     },
     examples: [
       {
-        label: 'Inspect live diagnostics',
+        label: 'Verified service_wiring example',
         presetId: 'diagnostics-demo',
-        code: `// Open "Fix Real-Time Errors" in the Playground
-// to trigger E0101, E0204, E0312, E0408, and W0104.`,
+        code: `namespace t
+
+pub fn main() fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("missing needs\\n")?
+}`,
       },
     ],
   },

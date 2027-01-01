@@ -30,6 +30,7 @@ export interface GuidedMicroStep {
   solutionCode: string;
   quickTries: GuidedQuickTry[];
   mode: 'run' | 'test';
+  verification?: 'verified' | 'unverified';
   check: (stdout: string[], ok: boolean, code: string) => {
     passed: boolean;
     messageEn: string;
@@ -48,666 +49,605 @@ export const GUIDED_PILLARS: Array<{
   {
     id: 'variables',
     num: '01',
-    titleEn: 'Variables',
-    titleFa: 'متغیرها',
-    descEn: 'Store, show, and safely update values',
-    descFa: 'ذخیره، نمایش و تغییر مطمئن مقدارها',
+    titleEn: 'Start & Variables',
+    titleFa: 'شروع و متغیرها',
+    descEn: 'Print text, store values, and update them with let',
+    descFa: 'چاپ متن، ذخیره مقدار و تغییرش با let',
   },
   {
     id: 'functions',
     num: '02',
-    titleEn: 'Functions',
-    titleFa: 'توابع',
-    descEn: 'Package logic into typed recipes',
-    descFa: 'ساختن توابع کوچیک و کارراه‌انداز',
+    titleEn: 'Logic & Functions',
+    titleFa: 'شرط، حلقه و توابع',
+    descEn: 'Branch, loop, and wrap work in typed functions',
+    descFa: 'شرط، حلقه و ساختن توابع تایپ‌دار',
   },
   {
     id: 'safety',
     num: '03',
-    titleEn: 'Safety Rails',
-    titleFa: 'کنترل‌های ایمنی',
-    descEn: 'Exhaustive match, needs, and backups',
-    descFa: 'پوشش همه حالت‌ها، مجوز دسترسی و مقدار پیش‌فرض',
+    titleEn: 'Types, Match & Tests',
+    titleFa: 'ساختار، match و تست',
+    descEn: 'Structs, enums, exhaustive match, and assertions',
+    descFa: 'ساختار، enum، match کامل و assert',
   },
 ];
 
 export const GUIDED_STEPS: GuidedMicroStep[] = [
-  // ================= PILLAR 1: VARIABLES =================
+  // ================= PILLAR 1: START & VARIABLES =================
   {
-    id: 'g-var-let',
+    id: 'g-first-print',
     number: '01',
     pillar: 'variables',
-    titleEn: 'Put a value in a labeled box',
-    titleFa: 'اولین متغیرتون با let',
-    shortEn: 'let box',
-    shortFa: 'متغیر let',
-    taglineEn: 'Variables · 1 of 3',
-    taglineFa: 'متغیرها · ۱ از ۳',
+    titleEn: 'Print your first line',
+    titleFa: 'چاپ اولین خط متن',
+    shortEn: 'write_out',
+    shortFa: 'write_out',
+    taglineEn: 'Start · 1 of 3',
+    taglineFa: 'شروع · ۱ از ۳',
     explainEn:
-      'Think of `let` as sticking a label onto a box so Blood remembers a value for you. Here, the box named `hero` holds the text `"Ada"`.',
+      'Copy the outer frame as-is for now (`namespace t`, `pub fn main() ...`). Inside it, `std.sys.Stdio.write_out("...\\n")?` prints text to the screen.',
     explainFa:
-      'با `let` یه برچسب اسم می‌چسبونید روی هر مقداری تا Blood یادش بمونه. اینجا متغیر `hero` متن `"Ada"` رو نگه می‌داره.',
-    focusLines: [2],
-    taskEn: 'Change `"Ada"` to your own name (or `"Sam"`) and run it to see the greeting change.',
-    taskFa: 'متن `"Ada"` رو به اسم خودتون (یا `"Sam"`) عوض کنید و اجرا رو بزنید تا ببینید چی چاپ می‌شه.',
-    hintEn: 'Edit line 2 inside the double quotes, keeping the quotes intact.',
-    hintFa: 'توی خط ۲ فقط متن بین گیومه‌ها رو عوض کنید؛ خود گیومه‌ها بمونن.',
-    starterCode: `fn main() -> i64 {
-    let hero = "Ada"
-    println(hero)
-    return 0
+      'قاب بیرونی (`namespace t` و خط `pub fn main() ...`) رو فعلاً همون‌طوری کپی کنید. داخلش `std.sys.Stdio.write_out("...\\n")?` متن رو چاپ می‌کنه.',
+    focusLines: [4],
+    taskEn: 'Change `"Hello, world!"` to greet your own name (keep `\\n` at the end) and run it.',
+    taskFa: 'متن `"Hello, world!"` رو به یه سلام با اسم خودتون عوض کنید (ولی `\\n` آخرش بمونه) و اجرا بزنید.',
+    hintEn: 'Edit only the words inside the double quotes on line 4.',
+    hintFa: 'فقط متن داخل گیومه‌ها توی خط ۴ رو عوض کنید.',
+    starterCode: `namespace t
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
-    solutionCode: `fn main() -> i64 {
-    let hero = "Sam"
-    println(hero)
-    return 0
+    solutionCode: `namespace t
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, Ada!\\n")?
 }`,
     mode: 'run',
+    verification: 'verified',
     quickTries: [
       {
-        labelEn: 'Try "Sam"',
-        labelFa: 'بذاریم "Sam"',
-        code: `fn main() -> i64 {\n    let hero = "Sam"\n    println(hero)\n    return 0\n}`,
-        noteEn: 'Changing the value inside `let` updates everything that prints `hero`.',
-        noteFa: 'هر وقت مقدار `hero` عوض شه، هر جا ازش استفاده کرده باشید هم همون جدیده چاپ می‌شه.',
+        labelEn: 'Try "Hello, Ada!"',
+        labelFa: 'بذاریم "Hello, Ada!"',
+        code: `namespace t\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("Hello, Ada!\\n")?\n}`,
+        noteEn: 'The \\n at the end moves the cursor to the next line.',
+        noteFa: '`\\n` آخر متن باعث می‌شه خروجی بره خط بعدی.',
       },
       {
-        labelEn: 'Try a number',
-        labelFa: 'تست با عدد',
-        code: `fn main() -> i64 {\n    let hero = 42\n    println(hero)\n    return 0\n}`,
-        noteEn: 'No quotes means Blood stores a whole number instead of text.',
-        noteFa: 'بدون گیومه یعنی عدد صحیح ذخیره می‌شه، نه متن.',
+        labelEn: 'Try missing println',
+        labelFa: 'امتحان println اشتباهی',
+        code: `namespace t\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    println("Hello")\n}`,
+        noteEn: 'Blood has no println — it stops with `unbound_name: println`.',
+        noteFa: 'توی Blood دستور `println` نداریم و خطای `unbound_name: println` می‌ده.',
       },
     ],
     check: (stdout, ok, code) => {
       if (!ok) {
         return {
           passed: false,
-          messageEn: 'Oops — check that quotes and curly braces are still closed.',
-          messageFa: 'چک کنید که همه گیومه‌ها و آکولادها بسته باشن.',
+          messageEn: 'Keep `std.sys.Stdio.write_out("...\\n")?` and make sure quotes and braces are closed.',
+          messageFa: 'از `std.sys.Stdio.write_out("...\\n")?` استفاده کنید و مطمئن شید گیومه و آکولاد بسته‌ان.',
         };
       }
-      const changed = !code.includes('let hero = "Ada"') && stdout.length > 0;
+      const changed = !code.includes('"Hello, world!') && stdout.length > 0;
       return changed
         ? {
             passed: true,
-            messageEn: `Nice! Your box printed "${stdout[0]}".`,
-            messageFa: `درسته. متغیرتون مقدار "${stdout[0]}" رو چاپ کرد.`,
+            messageEn: `Nice! Printed "${stdout[0]}".`,
+            messageFa: `درسته. خروجی "${stdout[0]}" چاپ شد.`,
           }
         : {
             passed: false,
-            messageEn: 'Change `"Ada"` on line 2 to a different name or number, then click Run.',
-            messageFa: 'توی خط ۲ مقدار `"Ada"` رو عوض کنید به یه اسم یا عدد دیگه و اجرا رو بزنید.',
+            messageEn: 'Change `"Hello, world!"` on line 4 to a different greeting, then run it.',
+            messageFa: 'توی خط ۴ متن `"Hello, world!"` رو عوض کنید و دوباره اجرا بزنید.',
           };
     },
   },
   {
-    id: 'g-var-interp',
+    id: 'g-var-let',
     number: '02',
     pillar: 'variables',
-    titleEn: 'Drop variables straight into text',
-    titleFa: 'انداختن متغیر وسط متن',
-    shortEn: '$interp',
-    shortFa: 'متغیر در متن',
-    taglineEn: 'Variables · 2 of 3',
-    taglineFa: 'متغیرها · ۲ از ۳',
+    titleEn: 'Store values and drop them in text',
+    titleFa: 'متغیر و جای‌گذاری توی متن',
+    shortEn: 'let & $var',
+    shortFa: 'let و $var',
+    taglineEn: 'Start · 2 of 3',
+    taglineFa: 'شروع · ۲ از ۳',
     explainEn:
-      'Put a `$` before a variable name inside quotes and Blood automatically swaps in what is stored in that box.',
+      'In Blood v0.0.30, `let` creates a variable that can already change with `+=` — never write `let mut` (rejected with `old_syntax`). Inside quotes, `$name` and `$score` drop values straight into text.',
     explainFa:
-      'توی متن یه `$` بذارید قبل اسم متغیر، Blood خودش مقدار واقعی رو می‌ذاره همونجا.',
-    focusLines: [3],
-    taskEn: 'Update line 3 so it prints `Level 1: Ada` using `$level` and `$hero`.',
-    taskFa: 'خط ۳ رو یه جوری تغییر بدید که با `$level` و `$hero` بنویسه `Level 1: Ada`.',
-    hintEn: 'Write `println("Level $level: $hero")` on line 3.',
-    hintFa: 'توی خط ۳ بنویسید `println("Level $level: $hero")`.',
-    starterCode: `fn main() -> i64 {
-    let hero = "Ada"
-    let level = 1
-    println("Hello $hero")
-    return 0
+      'توی Blood نسخه `v0.0.30`، متغیر `let` پیش‌فرض قابل تغییره و با `+=` آپدیت می‌شه (`let mut` ننویسید چون `old_syntax` می‌ده). توی متن هم `$name` و `$score` مقدارشون رو نشون می‌دن.',
+    focusLines: [4, 5, 6, 7],
+    taskEn: 'Change `score += 5` so the output prints `Ada scored 25`.',
+    taskFa: 'خط `score += 5` رو طوری عوض کنید که خروجی بشه `Ada scored 25`.',
+    hintEn: 'Replace `5` with `15` on line 5.',
+    hintFa: 'توی خط ۵ عدد `5` رو بکنید `15`.',
+    starterCode: `namespace t
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let score: u64 = 10
+    score += 5
+    let name = "Ada"
+    std.sys.Stdio.write_out("$name scored $score\\n")?
 }`,
-    solutionCode: `fn main() -> i64 {
-    let hero = "Ada"
-    let level = 1
-    println("Level $level: $hero")
-    return 0
+    solutionCode: `namespace t
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let score: u64 = 10
+    score += 15
+    let name = "Ada"
+    std.sys.Stdio.write_out("$name scored $score\\n")?
 }`,
     mode: 'run',
+    verification: 'verified',
     quickTries: [
       {
-        labelEn: 'Include $level',
-        labelFa: 'بذاریم $level رو',
-        code: `fn main() -> i64 {\n    let hero = "Ada"\n    let level = 1\n    println("Level $level: $hero")\n    return 0\n}`,
-        noteEn: 'Both `$level` and `$hero` expand seamlessly inside one string.',
-        noteFa: 'هر دوتای `$level` و `$hero` بی‌دردسر وسط یه جمله می‌شینن.',
+        labelEn: 'Add 15',
+        labelFa: '۱۵ تا اضافه کن',
+        code: `namespace t\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let score: u64 = 10\n    score += 15\n    let name = "Ada"\n    std.sys.Stdio.write_out("$name scored $score\\n")?\n}`,
+        noteEn: '10 + 15 prints `Ada scored 25`.',
+        noteFa: '۱۰ به اضافه ۱۵ می‌شه `Ada scored 25`.',
       },
       {
-        labelEn: 'Bump level to 5',
-        labelFa: 'ببریمش روی ۵',
-        code: `fn main() -> i64 {\n    let hero = "Ada"\n    let level = 5\n    println("Level $level: $hero")\n    return 0\n}`,
-        noteEn: 'Update one box, and every sentence using it stays accurate.',
-        noteFa: 'فقط یه جا عوضش می‌کنید، همه جمله‌های متصل بهش آپدیت می‌شن.',
+        labelEn: 'Try let mut',
+        labelFa: 'امتحان let mut',
+        code: `namespace t\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let mut score: u64 = 10\n    score += 5\n    let name = "Ada"\n    std.sys.Stdio.write_out("$name scored $score\\n")?\n}`,
+        noteEn: 'Blood v0.0.30 rejects `let mut` with `old_syntax`.',
+        noteFa: 'توی `v0.0.30` نوشتن `let mut` با خطای `old_syntax` رد می‌شه.',
       },
     ],
-    check: (stdout, ok, code) => {
+    check: (stdout, ok) => {
       if (!ok) {
         return {
           passed: false,
-          messageEn: 'Fix the quote or brace syntax and try again.',
-          messageFa: 'گیومه‌ها و آکولادها رو چک کنید و دوباره بزنید.',
+          messageEn: 'Fix any syntax error (remember: plain `let`, no `let mut`) and try again.',
+          messageFa: 'خطا رو برطرف کنید (یادآوری: فقط `let` بنویسید، نه `let mut`).',
         };
       }
-      const usesLevel = code.includes('$level');
-      const okOut = stdout.some((l) => l.includes('Level') && l.includes('Ada'));
-      return usesLevel && okOut
+      return stdout.some((l) => l.trim() === 'Ada scored 25')
         ? {
             passed: true,
-            messageEn: 'Clean! You blended two boxes into a single sentence.',
-            messageFa: 'درسته. دو تا متغیر رو توی یه جمله ترکیب کردید.',
+            messageEn: 'Clean! `Ada scored 25` printed without needing `mut`.',
+            messageFa: 'درسته. `Ada scored 25` بدون نیاز به `mut` چاپ شد.',
           }
         : {
             passed: false,
-            messageEn: 'Use `$level` inside `println("...")` so both level and hero appear.',
-            messageFa: 'توی `println("...")` از `$level` استفاده کنید تا جفتشون چاپ شن.',
+            messageEn: 'Aim for `Ada scored 25` by changing `score += 5` to `score += 15`.',
+            messageFa: 'برای خروجی `Ada scored 25`، عبارت `score += 5` رو بکنید `score += 15`.',
           };
     },
   },
   {
-    id: 'g-var-mut',
+    id: 'g-var-needs',
     number: '03',
     pillar: 'variables',
-    titleEn: 'Unlock updates only with mut',
-    titleFa: 'باز کردن قفل تغییر با mut',
-    shortEn: 'let mut',
-    shortFa: 'متغیر mut',
-    taglineEn: 'Variables · 3 of 3',
-    taglineFa: 'متغیرها · ۳ از ۳',
+    titleEn: 'Why the main line says needs',
+    titleFa: 'چرا توی main نوشته needs',
+    shortEn: 'needs Stdio',
+    shortFa: 'مجوز Stdio',
+    taglineEn: 'Start · 3 of 3',
+    taglineFa: 'شروع · ۳ از ۳',
     explainEn:
-      'Boxes are locked by default so you never overwrite data by mistake. Add `mut` only when a counter or score genuinely needs to change.',
+      'Every call to `write_out` needs permission via `needs { std.sys.Stdio }`. Remove it and Blood stops with ``service_wiring: this call needs `std.sys.Stdio` ``.',
     explainFa:
-      'توی Blood متغیرها پیش‌فرض ثابتن تا اشتباهی عوض نشن. فقط وقتی مقداری مثل امتیاز قراره تغییر کنه، یه `mut` بذارید کنارش.',
-    focusLines: [2, 3],
-    taskEn: 'Increase `points` so the final output prints `Points: 30`.',
-    taskFa: 'عددی که به `points` اضافه می‌شه رو عوض کنید تا خروجی `Points: 30` شه.',
-    hintEn: 'Change `points += 5` to `points += 20`.',
-    hintFa: 'توی خط ۳ بنویسید `points += 20` جای `points += 5`.',
-    starterCode: `fn main() -> i64 {
-    let mut points = 10
-    points += 5
-    println("Points: $points")
-    return 0
+      'هر بار که `write_out` صدا می‌زنید، باید توی خط تابع بنویسید `needs { std.sys.Stdio }`. وگرنه Blood خطای ``service_wiring: this call needs `std.sys.Stdio` `` می‌ده.',
+    focusLines: [3],
+    taskEn: 'Restore `needs { std.sys.Stdio }` on line 3 so the `service_wiring` error disappears.',
+    taskFa: 'عبارت `needs { std.sys.Stdio }` رو به خط ۳ برگردونید تا خطای `service_wiring` برطرف شه.',
+    hintEn: 'Line 3 should be `pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {`.',
+    hintFa: 'خط ۳ باید بشه `pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {`.',
+    starterCode: `namespace t
+
+pub fn main() fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
-    solutionCode: `fn main() -> i64 {
-    let mut points = 10
-    points += 20
-    println("Points: $points")
-    return 0
+    solutionCode: `namespace t
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("Hello, world!\\n")?
 }`,
     mode: 'run',
+    verification: 'verified',
     quickTries: [
       {
-        labelEn: 'See W0104 warning',
-        labelFa: 'دیدن هشدار W0104',
-        code: `fn main() -> i64 {\n    let mut points = 10\n    println("Points: $points")\n    return 0\n}`,
-        noteEn: 'When you add `mut` but never change the value, Blood gives a gentle W0104 hint.',
-        noteFa: 'اگه `mut` بذارید ولی هیچ‌جا مقدارش عوض نشه، کامپایلر با `W0104` یادآوری می‌کنه.',
-      },
-      {
-        labelEn: 'Add 20 points',
-        labelFa: '۲۰ تا اضافه کن',
-        code: `fn main() -> i64 {\n    let mut points = 10\n    points += 20\n    println("Points: $points")\n    return 0\n}`,
-        noteEn: '10 + 20 updates the mutable box cleanly to 30.',
-        noteFa: '۱۰ به‌علاوه ۲۰ می‌شه ۳۰.',
-      },
-    ],
-    check: (stdout, ok) => {
-      if (!ok) {
-        return {
-          passed: false,
-          messageEn: 'Check line 3 syntax and try running again.',
-          messageFa: 'خط ۳ رو دوباره چک کنید و اجرا بزنید.',
-        };
-      }
-      return stdout.some((l) => l.trim() === 'Points: 30')
-        ? {
-            passed: true,
-            messageEn: 'Pillar 1 complete! You know let, $interpolation, and mut.',
-            messageFa: 'بخش اول تموم شد. حالا با `let`، `$` و `mut` آشنا شدید.',
-          }
-        : {
-            passed: false,
-            messageEn: 'Aim for output `Points: 30` by changing `+= 5` to `+= 20`.',
-            messageFa: 'برای خروجی `Points: 30`، عبارت `+= 5` رو بکنید `+= 20`.',
-          };
-    },
-  },
-
-  // ================= PILLAR 2: FUNCTIONS =================
-  {
-    id: 'g-fn-recipe',
-    number: '04',
-    pillar: 'functions',
-    titleEn: 'Wrap repeatable steps in a function',
-    titleFa: 'ساختن یه تابع با fn',
-    shortEn: 'fn recipe',
-    shortFa: 'تابع fn',
-    taglineEn: 'Functions · 1 of 3',
-    taglineFa: 'توابع · ۱ از ۳',
-    explainEn:
-      'A function (`fn`) gives a name to a small job so you can reuse it anywhere instead of copying lines over and over.',
-    explainFa:
-      'تابع (`fn`) یه اسم می‌ذاره روی یه کار مشخص تا به‌جای کپی‌پیست کردن خط‌ها، هر جا خواستید فقط اسمش رو صدا بزنید.',
-    focusLines: [1, 2, 3, 6],
-    taskEn: 'Make `banner()` return `"Blood Ready"` so `main()` prints it.',
-    taskFa: 'کاری کنید `banner()` متن `"Blood Ready"` رو برگردونه.',
-    hintEn: 'Change `"Hello"` inside `banner()` to `"Blood Ready"`.',
-    hintFa: 'توی خط ۲ متن `"Hello"` رو عوض کنید به `"Blood Ready"`.',
-    starterCode: `fn banner() -> str {
-    return "Hello"
-}
-
-fn main() -> i64 {
-    println(banner())
-    return 0
-}`,
-    solutionCode: `fn banner() -> str {
-    return "Blood Ready"
-}
-
-fn main() -> i64 {
-    println(banner())
-    return 0
-}`,
-    mode: 'run',
-    quickTries: [
-      {
-        labelEn: 'Call twice',
-        labelFa: 'دو بار صداش بزن',
-        code: `fn banner() -> str {\n    return "Blood Ready"\n}\n\nfn main() -> i64 {\n    println(banner())\n    println(banner())\n    return 0\n}`,
-        noteEn: 'Write once, call as many times as you need.',
-        noteFa: 'یه بار می‌نویسید، صد بار هم که خواستید استفاده‌ش می‌کنید.',
-      },
-    ],
-    check: (stdout, ok) => {
-      if (!ok) {
-        return {
-          passed: false,
-          messageEn: 'Check that `banner()` still returns a quoted string.',
-          messageFa: 'مطمئن شید `banner()` هنوز یه متن داخل گیومه برمی‌گردونه.',
-        };
-      }
-      return stdout.some((l) => l.trim() === 'Blood Ready')
-        ? {
-            passed: true,
-            messageEn: 'Great! Your function handed back "Blood Ready".',
-            messageFa: 'درسته. تابعتون مقدار `"Blood Ready"` رو برگردوند.',
-          }
-        : {
-            passed: false,
-            messageEn: 'Expected `Blood Ready` in the output.',
-            messageFa: 'توی خروجی باید `Blood Ready` چاپ شه.',
-          };
-    },
-  },
-  {
-    id: 'g-fn-params',
-    number: '05',
-    pillar: 'functions',
-    titleEn: 'Add typed inputs and outputs',
-    titleFa: 'ورودی و خروجی معلوم‌تکلیف',
-    shortEn: 'x: i64 ->',
-    shortFa: 'ورودی و خروجی',
-    taglineEn: 'Functions · 2 of 3',
-    taglineFa: 'توابع · ۲ از ۳',
-    explainEn:
-      'Putting `n: i64` and `-> i64` right in the signature acts like clear packaging: callers know immediately what goes in and what comes out.',
-    explainFa:
-      'وقتی همون خط اول می‌نویسید `n: i64` و `-> i64`، درجا معلومه این تابع چی می‌گیره و چی پس می‌ده — بدون حدس‌زدن.',
-    focusLines: [1, 2],
-    taskEn: 'Change `double(n)` so it returns `n * 3` (triple) and prints `15` for input `5`.',
-    taskFa: 'تابع `scale` رو عوض کنید که به‌جای دو برابر، `n * 3` برگردونه تا برای `5` عدد `15` چاپ شه.',
-    hintEn: 'Replace `n * 2` with `n * 3` on line 2.',
-    hintFa: 'توی خط ۲ عبارت `n * 2` رو بکنید `n * 3`.',
-    starterCode: `fn scale(n: i64) -> i64 {
-    return n * 2
-}
-
-fn main() -> i64 {
-    println(scale(5))
-    return 0
-}`,
-    solutionCode: `fn scale(n: i64) -> i64 {
-    return n * 3
-}
-
-fn main() -> i64 {
-    println(scale(5))
-    return 0
-}`,
-    mode: 'run',
-    quickTries: [
-      {
-        labelEn: 'Triple (n * 3)',
-        labelFa: 'سه برابرش کن',
-        code: `fn scale(n: i64) -> i64 {\n    return n * 3\n}\n\nfn main() -> i64 {\n    println(scale(5))\n    return 0\n}`,
-        noteEn: '5 times 3 evaluates to 15.',
-        noteFa: '۵ ضرب در ۳ می‌شه ۱۵.',
-      },
-      {
-        labelEn: 'Try input 10',
-        labelFa: 'تست با ۱۰',
-        code: `fn scale(n: i64) -> i64 {\n    return n * 3\n}\n\nfn main() -> i64 {\n    println(scale(10))\n    return 0\n}`,
-        noteEn: 'Same function, fresh answer for every input you hand it.',
-        noteFa: 'همون تابع، ولی با هر ورودی جدید یه جواب تازه.',
-      },
-    ],
-    check: (stdout, ok) => {
-      if (!ok) {
-        return {
-          passed: false,
-          messageEn: 'Check line 2 math expression and try again.',
-          messageFa: 'خط ۲ رو چک کنید و دوباره اجرا کنید.',
-        };
-      }
-      return stdout.some((l) => l.trim() === '15')
-        ? {
-            passed: true,
-            messageEn: 'Nice! `scale(5)` returned 15 cleanly.',
-            messageFa: 'درسته. `scale(5)` دقیقاً `15` رو برگردوند.',
-          }
-        : {
-            passed: false,
-            messageEn: 'Change `n * 2` to `n * 3` so `scale(5)` prints `15`.',
-            messageFa: 'برای این‌که `15` چاپ شه، `n * 2` رو بکنید `n * 3`.',
-          };
-    },
-  },
-  {
-    id: 'g-fn-compose',
-    number: '06',
-    pillar: 'functions',
-    titleEn: 'Compose small functions together',
-    titleFa: 'ترکیب کردن توابع کوچولو',
-    shortEn: 'Compose',
-    shortFa: 'ترکیب توابع',
-    taglineEn: 'Functions · 3 of 3',
-    taglineFa: 'توابع · ۳ از ۳',
-    explainEn:
-      'Small functions snap together like Lego bricks. Calling `format_score(add_bonus(10))` passes the output of one straight into the next.',
-    explainFa:
-      'تابع‌های کوچولو مثل لگو به هم وصل می‌شن؛ خروجی اولی رو همونجا می‌دید به دومی.',
-    focusLines: [9, 10],
-    taskEn: 'Call `add_bonus(20)` so the final output prints `Total: 25`.',
-    taskFa: 'عدد توی `add_bonus(...)` رو بذارید `20` تا خروجی شه `Total: 25`.',
-    hintEn: 'Change `add_bonus(10)` on line 10 to `add_bonus(20)`.',
-    hintFa: 'توی خط ۱۰ عبارت `add_bonus(10)` رو بکنید `add_bonus(20)`.',
-    starterCode: `fn add_bonus(base: i64) -> i64 {
-    return base + 5
-}
-
-fn format_total(n: i64) -> str {
-    return "Total: $n"
-}
-
-fn main() -> i64 {
-    let total = add_bonus(10)
-    println(format_total(total))
-    return 0
-}`,
-    solutionCode: `fn add_bonus(base: i64) -> i64 {
-    return base + 5
-}
-
-fn format_total(n: i64) -> str {
-    return "Total: $n"
-}
-
-fn main() -> i64 {
-    let total = add_bonus(20)
-    println(format_total(total))
-    return 0
-}`,
-    mode: 'run',
-    quickTries: [
-      {
-        labelEn: 'Inline call',
-        labelFa: 'همه‌ش توی یه خط',
-        code: `fn add_bonus(base: i64) -> i64 {\n    return base + 5\n}\n\nfn format_total(n: i64) -> str {\n    return "Total: $n"\n}\n\nfn main() -> i64 {\n    println(format_total(add_bonus(20)))\n    return 0\n}`,
-        noteEn: 'You can nest one function inside another without an extra variable.',
-        noteFa: 'لازم نیست متغیر اضافه بسازید؛ می‌شه یه تابع رو مستقیم گذاشت توی اون یکی.',
-      },
-    ],
-    check: (stdout, ok) => {
-      if (!ok) {
-        return {
-          passed: false,
-          messageEn: 'Check parentheses on your function call.',
-          messageFa: 'پرانتزهای خط ۱۰ رو چک کنید.',
-        };
-      }
-      return stdout.some((l) => l.trim() === 'Total: 25')
-        ? {
-            passed: true,
-            messageEn: 'Pillar 2 complete! You can write, type, and compose functions.',
-            messageFa: 'بخش دوم تموم شد. هم تعریف تابع بلدید هم ترکیبشون.',
-          }
-        : {
-            passed: false,
-            messageEn: 'Update `add_bonus(10)` to `add_bonus(20)` to get `Total: 25`.',
-            messageFa: 'برای `Total: 25`، عبارت `add_bonus(10)` رو بکنید `add_bonus(20)`.',
-          };
-    },
-  },
-
-  // ================= PILLAR 3: SAFETY RAILS =================
-  {
-    id: 'g-safe-match',
-    number: '07',
-    pillar: 'safety',
-    titleEn: 'Guardrail 1: Never miss a state',
-    titleFa: 'کنترل ۱: هیچی از قلم نیفته',
-    shortEn: 'match E0204',
-    shortFa: 'match ایمن',
-    taglineEn: 'Safety Rails · 1 of 3',
-    taglineFa: 'کنترل‌های ایمنی · ۱ از ۳',
-    explainEn:
-      'In Blood, an `enum` lists every allowed state. If you forget to handle one inside `match`, the compiler catches it immediately with `E0204` before your app ever ships.',
-    explainFa:
-      'توی Blood هر `enum` همه حالت‌های ممکن رو لیست می‌کنه. اگه توی `match` یکی‌شون یادتون بره، کامپایلر قبل از اجرا با `E0204` بهتون خبر می‌ده.',
-    focusLines: [10],
-    taskEn: 'Add the missing `.Failed => "retry",` arm to clear `E0204`.',
-    taskFa: 'خط جاافتاده `.Failed => "retry",` رو اضافه کنید تا `E0204` برطرف شه.',
-    hintEn: 'Place `.Failed => "retry",` right below `.Ok => "done",`.',
-    hintFa: 'دقیقاً زیر `.Ok => "done",` بنویسید `.Failed => "retry",`.',
-    starterCode: `enum Job {
-    .Pending,
-    .Ok,
-    .Failed
-}
-
-fn label(j: Job) -> str {
-    match j {
-        .Pending => "waiting",
-        .Ok => "done",
-    }
-}
-
-fn main() -> i64 {
-    println(label(.Failed))
-    return 0
-}`,
-    solutionCode: `enum Job {
-    .Pending,
-    .Ok,
-    .Failed
-}
-
-fn label(j: Job) -> str {
-    match j {
-        .Pending => "waiting",
-        .Ok => "done",
-        .Failed => "retry",
-    }
-}
-
-fn main() -> i64 {
-    println(label(.Failed))
-    return 0
-}`,
-    mode: 'run',
-    quickTries: [
-      {
-        labelEn: 'Fix E0204',
-        labelFa: 'رفع E0204',
-        code: `enum Job {\n    .Pending,\n    .Ok,\n    .Failed\n}\n\nfn label(j: Job) -> str {\n    match j {\n        .Pending => "waiting",\n        .Ok => "done",\n        .Failed => "retry",\n    }\n}\n\nfn main() -> i64 {\n    println(label(.Failed))\n    return 0\n}`,
-        noteEn: 'Once every variant is handled, `E0204` vanishes and `.Failed` prints `"retry"`.',
-        noteFa: 'وقتی همه حالت‌ها نوشته بشن، خطای `E0204` برطرف می‌شه و `"retry"` چاپ می‌شه.',
+        labelEn: 'Restore needs',
+        labelFa: 'برگردوندن needs',
+        code: `namespace t\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("Hello, world!\\n")?\n}`,
+        noteEn: 'Once `needs { std.sys.Stdio }` is declared, `service_wiring` clears.',
+        noteFa: 'وقتی `needs { std.sys.Stdio }` هست، خطای `service_wiring` پاک می‌شه.',
       },
     ],
     check: (stdout, ok, code) => {
-      if (!ok || !code.includes('.Failed =>')) {
+      if (!ok || !code.includes('std.sys.Stdio')) {
         return {
           passed: false,
-          messageEn: 'Add `.Failed => "retry",` inside `match j { ... }` to clear E0204.',
-          messageFa: 'توی `match j { ... }` خط `.Failed => "retry",` رو بذارید تا `E0204` رفع شه.',
+          messageEn: 'Add `needs { std.sys.Stdio }` before `fails { std.sys.IoError }` on line 3.',
+          messageFa: 'عبارت `needs { std.sys.Stdio }` رو قبل از `fails { std.sys.IoError }` توی خط ۳ بذارید.',
         };
       }
-      return stdout.length > 0
+      return stdout.some((l) => l.includes('Hello'))
         ? {
             passed: true,
-            messageEn: 'Guardrail passed! Every state of `Job` is now handled.',
-            messageFa: 'درسته. دیگه هیچ حالتی از `Job` بدون پاسخ نمونده.',
+            messageEn: 'Pillar 1 complete! You know write_out, let, and needs.',
+            messageFa: 'بخش اول تموم شد. حالا با `write_out`، `let` و `needs` آشنا شدید.',
           }
         : {
             passed: false,
-            messageEn: 'Run the program after adding the `.Failed` branch.',
-            messageFa: 'بعد از اضافه کردن `.Failed` برنامه رو اجرا کنید.',
+            messageEn: 'Run the program after restoring `needs { std.sys.Stdio }`.',
+            messageFa: 'بعد از اضافه کردن `needs { std.sys.Stdio }` برنامه رو اجرا بزنید.',
           };
     },
   },
+
+  // ================= PILLAR 2: LOGIC & FUNCTIONS =================
   {
-    id: 'g-safe-needs',
-    number: '08',
-    pillar: 'safety',
-    titleEn: 'Guardrail 2: Honest permissions (needs)',
-    titleFa: 'کنترل ۲: اعلام مجوز با needs',
-    shortEn: 'needs E0101',
-    shortFa: 'مجوز needs',
-    taglineEn: 'Safety Rails · 2 of 3',
-    taglineFa: 'کنترل‌های ایمنی · ۲ از ۳',
+    id: 'g-if-else',
+    number: '04',
+    pillar: 'functions',
+    titleEn: 'Branch with if and else',
+    titleFa: 'تصمیم‌گیری با if و else',
+    shortEn: 'if / else',
+    shortFa: 'if / else',
+    taglineEn: 'Logic · 1 of 3',
+    taglineFa: 'منطق · ۱ از ۳',
     explainEn:
-      'No function can secretly touch your disk or network. If it reads a file, the signature must say `needs { std.sys.Fs }` — otherwise Blood raises `E0101`.',
+      'Use `if condition { ... } else { ... }` to pick one of two paths. Blood does not require parentheses around the condition.',
     explainFa:
-      'هیچ تابعی نمی‌تونه بدون اجازه سراغ فایل‌ها یا اینترنت بره. اگه فایل می‌خونه، همون بالا باید `needs { std.sys.Fs }` بنویسید، وگرنه `E0101` می‌گیرید.',
-    focusLines: [1, 2],
-    taskEn: 'Add `needs { std.sys.Fs }` to `read_note` so `E0101` clears.',
-    taskFa: 'عبارت `needs { std.sys.Fs }` رو اضافه کنید به `read_note` تا `E0101` برطرف شه.',
-    hintEn: 'Change line 1 to `fn read_note() -> str needs { std.sys.Fs } fails { FsError } {`.',
-    hintFa: 'خط ۱ رو بکنید `fn read_note() -> str needs { std.sys.Fs } fails { FsError } {`.',
-    starterCode: `fn read_note() -> str fails { FsError } {
-    return std.sys.Fs.read_text("note.txt") ?? "empty"
-}
+      'با `if شرط { ... } else { ... }` یکی از دو مسیر رو انتخاب می‌کنید. دور شرط پرانتز لازم نیست.',
+    focusLines: [5, 6, 7, 8, 9],
+    taskEn: 'Lower `score` below `50` (for example `40`) so it prints `try again`.',
+    taskFa: 'مقدار `score` رو بیارید زیر `50` (مثلاً `40`) تا خروجی `try again` بشه.',
+    hintEn: 'Change `let score: u64 = 75` on line 4 to `let score: u64 = 40`.',
+    hintFa: 'توی خط ۴ عدد `75` رو بکنید `40`.',
+    starterCode: `namespace t
 
-test "reads safe note" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("note.txt", "Hi!")?
-        assert read_note() == "Hi!"
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let score: u64 = 75
+    if score >= 50 {
+        std.sys.Stdio.write_out("passed\\n")?
+    } else {
+        std.sys.Stdio.write_out("try again\\n")?
     }
 }`,
-    solutionCode: `fn read_note() -> str needs { std.sys.Fs } fails { FsError } {
-    return std.sys.Fs.read_text("note.txt") ?? "empty"
-}
+    solutionCode: `namespace t
 
-test "reads safe note" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("note.txt", "Hi!")?
-        assert read_note() == "Hi!"
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let score: u64 = 40
+    if score >= 50 {
+        std.sys.Stdio.write_out("passed\\n")?
+    } else {
+        std.sys.Stdio.write_out("try again\\n")?
     }
 }`,
-    mode: 'test',
+    mode: 'run',
+    verification: 'verified',
     quickTries: [
       {
-        labelEn: 'Add needs { std.sys.Fs }',
-        labelFa: 'افزودن needs { std.sys.Fs }',
-        code: `fn read_note() -> str needs { std.sys.Fs } fails { FsError } {\n    return std.sys.Fs.read_text("note.txt") ?? "empty"\n}\n\ntest "reads safe note" {\n    provide { std.sys.MemFs } {\n        std.sys.write_text("note.txt", "Hi!")?\n        assert read_note() == "Hi!"\n    }\n}`,
-        noteEn: 'The signature now advertises file access clearly to every reader.',
-        noteFa: 'حالا هر کسی این خط رو ببینه، همون لحظه می‌فهمه تابع با فایل کار داره.',
+        labelEn: 'Try score = 40',
+        labelFa: 'تست با 40',
+        code: `namespace t\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let score: u64 = 40\n    if score >= 50 {\n        std.sys.Stdio.write_out("passed\\n")?\n    } else {\n        std.sys.Stdio.write_out("try again\\n")?\n    }\n}`,
+        noteEn: '40 is less than 50, so the else branch runs.',
+        noteFa: 'چون ۴۰ از ۵۰ کوچیک‌تره، بخش `else` اجرا می‌شه.',
       },
     ],
-    check: (_stdout, ok, code) => {
-      if (!ok || !code.includes('needs')) {
-        return {
-          passed: false,
-          messageEn: 'Declare `needs { std.sys.Fs }` on `read_note` to clear E0101.',
-          messageFa: 'برای رفع `E0101`، عبارت `needs { std.sys.Fs }` رو بذارید روی `read_note`.',
-        };
-      }
-      return {
-        passed: true,
-        messageEn: 'Clear contract! Readers instantly see this function reads files.',
-        messageFa: 'درسته. دسترسی این تابع کاملاً مشخص و شفافه.',
-      };
+    check: (stdout, ok) => {
+      if (!ok) return { passed: false, messageEn: 'Check your braces and try running again.', messageFa: 'آکولادها رو چک کنید و دوباره اجرا کنید.' };
+      return stdout.some((l) => l.trim() === 'try again')
+        ? { passed: true, messageEn: 'Great! The `else` branch ran and printed `try again`.', messageFa: 'درسته. شاخه `else` اجرا شد و `try again` چاپ شد.' }
+        : { passed: false, messageEn: 'Set `score` below `50` so it prints `try again`.', messageFa: 'مقدار `score` رو کمتر از `50` بذارید تا `try again` چاپ شه.' };
     },
   },
   {
-    id: 'g-safe-provide',
-    number: '09',
-    pillar: 'safety',
-    titleEn: 'Guardrail 3: Practice in memory (provide)',
-    titleFa: 'کنترل ۳: تست مستقل توی حافظه',
-    shortEn: 'MemFs test',
-    shortFa: 'تست MemFs',
-    taglineEn: 'Safety Rails · 3 of 3',
-    taglineFa: 'کنترل‌های ایمنی · ۳ از ۳',
+    id: 'g-for-loop',
+    number: '05',
+    pillar: 'functions',
+    titleEn: 'Repeat with for step in 1..4',
+    titleFa: 'تکرار با حلقه for',
+    shortEn: 'for 1..4',
+    shortFa: 'حلقه for',
+    taglineEn: 'Logic · 2 of 3',
+    taglineFa: 'منطق · ۲ از ۳',
     explainEn:
-      'Instead of touching real files during tests, wrap the test in `provide { std.sys.MemFs }`. Blood plugs in a clean virtual drive in RAM.',
+      '`for step in 1..4` runs for `1`, `2`, and `3` — the end number `4` is excluded.',
     explainFa:
-      'به‌جای دست زدن به فایل‌های واقعی موقع تست، کلش رو می‌ذاریم توی `provide { std.sys.MemFs }` تا یه دیسک مجازی توی RAM جایگزین شه.',
-    focusLines: [6, 7, 8, 9],
-    taskEn: 'Wrap the two lines inside `test "fallback works"` with `provide { std.sys.MemFs } { ... }`.',
-    taskFa: 'دو خط داخل `test "fallback works"` رو بذارید توی `provide { std.sys.MemFs } { ... }`.',
-    hintEn: 'Add `provide { std.sys.MemFs } {` above line 6 and close it with `}` before the last line.',
-    hintFa: 'قبل `std.sys.write_text` بنویسید `provide { std.sys.MemFs } {` و آخرش با `}` ببندیدش.',
-    starterCode: `fn read_mode() -> str needs { std.sys.Fs } fails { FsError } {
-    return std.sys.Fs.read_text("mode.txt") ?? "dev"
-}
+      'حلقه `for step in 1..4` برای `1`، `2` و `3` اجرا می‌شه — عدد آخر (`4`) شامل نیست.',
+    focusLines: [4, 5, 6],
+    taskEn: 'Change `1..4` to `1..5` so it also prints `step 4`.',
+    taskFa: 'بازه `1..4` رو بکنید `1..5` تا `step 4` هم چاپ شه.',
+    hintEn: 'Edit line 4 from `for step in 1..4` to `for step in 1..5`.',
+    hintFa: 'توی خط ۴ عبارت `1..4` رو بکنید `1..5`.',
+    starterCode: `namespace t
 
-test "fallback works" {
-    std.sys.write_text("mode.txt", "prod")?
-    assert read_mode() == "prod"
-}`,
-    solutionCode: `fn read_mode() -> str needs { std.sys.Fs } fails { FsError } {
-    return std.sys.Fs.read_text("mode.txt") ?? "dev"
-}
-
-test "fallback works" {
-    provide { std.sys.MemFs } {
-        std.sys.write_text("mode.txt", "prod")?
-        assert read_mode() == "prod"
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for step in 1..4 {
+        std.sys.Stdio.write_out("step $step\\n")?
     }
 }`,
-    mode: 'test',
+    solutionCode: `namespace t
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for step in 1..5 {
+        std.sys.Stdio.write_out("step $step\\n")?
+    }
+}`,
+    mode: 'run',
+    verification: 'verified',
     quickTries: [
       {
-        labelEn: 'Plug in MemFs',
-        labelFa: 'اتصال MemFs',
-        code: `fn read_mode() -> str needs { std.sys.Fs } fails { FsError } {\n    return std.sys.Fs.read_text("mode.txt") ?? "dev"\n}\n\ntest "fallback works" {\n    provide { std.sys.MemFs } {\n        std.sys.write_text("mode.txt", "prod")?\n        assert read_mode() == "prod"\n    }\n}`,
-        noteEn: 'Tests run completely isolated in memory — zero disk mess left behind.',
-        noteFa: 'تست‌ها کاملاً جدا توی حافظه اجرا می‌شن و هیچ فایلی روی سیستم نمی‌مونه.',
+        labelEn: 'Loop 1..5',
+        labelFa: 'بازه 1..5',
+        code: `namespace t\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    for step in 1..5 {\n        std.sys.Stdio.write_out("step $step\\n")?\n    }\n}`,
+        noteEn: 'Prints step 1, step 2, step 3, and step 4.',
+        noteFa: 'خط‌های step 1 تا step 4 چاپ می‌شن.',
+      },
+    ],
+    check: (stdout, ok) => {
+      if (!ok) return { passed: false, messageEn: 'Check the range syntax `1..5` and run again.', messageFa: 'بازه `1..5` رو چک کنید و دوباره اجرا بزنید.' };
+      return stdout.some((l) => l.trim() === 'step 4')
+        ? { passed: true, messageEn: 'Nice! `1..5` ran steps 1 through 4.', messageFa: 'درسته. `1..5` تا `step 4` رو چاپ کرد.' }
+        : { passed: false, messageEn: 'Update `1..4` to `1..5` so `step 4` prints.', messageFa: 'برای چاپ `step 4`، بازه `1..4` رو بکنید `1..5`.' };
+    },
+  },
+  {
+    id: 'g-fn-double',
+    number: '06',
+    pillar: 'functions',
+    titleEn: 'Write a function with -> u64',
+    titleFa: 'ساختن یه تابع با -> u64',
+    shortEn: 'pub fn',
+    shortFa: 'تابع pub fn',
+    taglineEn: 'Logic · 3 of 3',
+    taglineFa: 'منطق · ۳ از ۳',
+    explainEn:
+      'A function like `pub fn double(n: u64) -> u64 { n * 2 }` returns its last expression automatically. Call it inside a string with `${double(21)}`.',
+    explainFa:
+      'یه تابع مثل `pub fn double(n: u64) -> u64 { n * 2 }` آخرین عبارت خودش رو برمی‌گردونه. داخل متن با `${double(21)}` صداش می‌زنید.',
+    focusLines: [3, 4, 5, 8],
+    taskEn: 'Change `n * 2` to `n * 3` so `double(21)` prints `63`.',
+    taskFa: 'عبارت `n * 2` رو بکنید `n * 3` تا `63` چاپ شه.',
+    hintEn: 'Edit line 4 to `n * 3`.',
+    hintFa: 'توی خط ۴ بنویسید `n * 3`.',
+    starterCode: `namespace t
+
+pub fn double(n: u64) -> u64 {
+    n * 2
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${double(21)}\\n")?
+}`,
+    solutionCode: `namespace t
+
+pub fn double(n: u64) -> u64 {
+    n * 3
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${double(21)}\\n")?
+}`,
+    mode: 'run',
+    verification: 'verified',
+    quickTries: [
+      {
+        labelEn: 'Try n * 3',
+        labelFa: 'تست n * 3',
+        code: `namespace t\n\npub fn double(n: u64) -> u64 {\n    n * 3\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("\${double(21)}\\n")?\n}`,
+        noteEn: '21 * 3 evaluates to 63.',
+        noteFa: '۲۱ ضرب در ۳ می‌شه ۶۳.',
+      },
+    ],
+    check: (stdout, ok) => {
+      if (!ok) return { passed: false, messageEn: 'Check line 4 expression and run again.', messageFa: 'خط ۴ رو چک کنید و دوباره اجرا کنید.' };
+      return stdout.some((l) => l.trim() === '63')
+        ? { passed: true, messageEn: 'Pillar 2 complete! You know if/else, for loops, and functions.', messageFa: 'بخش دوم تموم شد. حالا شرط، حلقه و تابع بلدید.' }
+        : { passed: false, messageEn: 'Change `n * 2` to `n * 3` so it prints `63`.', messageFa: 'برای چاپ `63`، عبارت `n * 2` رو بکنید `n * 3`.' };
+    },
+  },
+
+  // ================= PILLAR 3: TYPES, MATCH & TESTS =================
+  {
+    id: 'g-struct',
+    number: '07',
+    pillar: 'safety',
+    titleEn: 'Group data with struct',
+    titleFa: 'گروه‌بندی داده با struct',
+    shortEn: 'struct Player',
+    shortFa: 'struct',
+    taglineEn: 'Types · 1 of 3',
+    taglineFa: 'تایپ‌ها · ۱ از ۳',
+    explainEn:
+      'A `struct` bundles named fields together (one per line). Read them with a dot like `${p.name}` and `${p.points}`.',
+    explainFa:
+      'با `struct` چند تا فیلد نام‌دار رو یه جا جمع می‌کنید. موقع چاپ با نقطه می‌خونیدشون: `${p.name}` و `${p.points}`.',
+    focusLines: [3, 4, 5, 6, 9],
+    taskEn: 'Update `points` to `100` so the output prints `Ada: 100`.',
+    taskFa: 'مقدار `points` رو بکنید `100` تا خروجی `Ada: 100` بشه.',
+    hintEn: 'Change `points: 80` to `points: 100` on line 9.',
+    hintFa: 'توی خط ۹ عبارت `points: 80` رو بکنید `points: 100`.',
+    starterCode: `namespace t
+
+struct Player {
+    name: str
+    points: u64
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let p = Player { name: "Ada", points: 80 }
+    std.sys.Stdio.write_out("\${p.name}: \${p.points}\\n")?
+}`,
+    solutionCode: `namespace t
+
+struct Player {
+    name: str
+    points: u64
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let p = Player { name: "Ada", points: 100 }
+    std.sys.Stdio.write_out("\${p.name}: \${p.points}\\n")?
+}`,
+    mode: 'run',
+    verification: 'verified',
+    quickTries: [
+      {
+        labelEn: 'Set points: 100',
+        labelFa: 'امتیاز ۱۰۰',
+        code: `namespace t\n\nstruct Player {\n    name: str\n    points: u64\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let p = Player { name: "Ada", points: 100 }\n    std.sys.Stdio.write_out("\${p.name}: \${p.points}\\n")?\n}`,
+        noteEn: 'Prints `Ada: 100`.',
+        noteFa: 'خروجی می‌شه `Ada: 100`.',
+      },
+    ],
+    check: (stdout, ok) => {
+      if (!ok) return { passed: false, messageEn: 'Check the struct literal braces and try again.', messageFa: 'آکولادهای ساخت `Player` رو چک کنید.' };
+      return stdout.some((l) => l.trim() === 'Ada: 100')
+        ? { passed: true, messageEn: 'Nice! `Ada: 100` printed cleanly.', messageFa: 'درسته. `Ada: 100` چاپ شد.' }
+        : { passed: false, messageEn: 'Change `points: 80` to `points: 100`.', messageFa: 'مقدار `points: 80` رو بکنید `points: 100`.' };
+    },
+  },
+  {
+    id: 'g-enum-match',
+    number: '08',
+    pillar: 'safety',
+    titleEn: 'Match every enum state',
+    titleFa: 'پوشش همه حالت‌های enum',
+    shortEn: 'enum & match',
+    shortFa: 'enum و match',
+    taglineEn: 'Types · 2 of 3',
+    taglineFa: 'تایپ‌ها · ۲ از ۳',
+    explainEn:
+      'Declare variants inside `enum` WITHOUT dots (`Open`, `Closed`). When using or matching them, add a leading dot (`.Open`, `.Closed`). Every variant must be handled.',
+    explainFa:
+      'توی تعریف `enum` حالت‌ها رو بدون نقطه بنویسید (`Open`، `Closed`). موقع استفاده و توی `match` با نقطه اول بنویسید (`.Open`، `.Closed`).',
+    focusLines: [3, 4, 5, 6, 9, 10, 11, 12],
+    taskEn: 'Add the missing `.Closed => "closed",` arm so `match` covers both states.',
+    taskFa: 'خط جاافتاده `.Closed => "closed",` رو اضافه کنید تا هر دو حالت پوشش داده بشن.',
+    hintEn: 'Place `.Closed => "closed",` right under `.Open => "open",`.',
+    hintFa: 'دقیقاً زیر `.Open => "open",` بنویسید `.Closed => "closed",`.',
+    starterCode: `namespace t
+
+enum Door {
+    Open
+    Closed
+}
+
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${label(.Open)}\\n")?
+}`,
+    solutionCode: `namespace t
+
+enum Door {
+    Open
+    Closed
+}
+
+fn label(d: Door) -> str {
+    match d {
+        .Open => "open",
+        .Closed => "closed",
+    }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${label(.Open)}\\n")?
+}`,
+    mode: 'run',
+    verification: 'verified',
+    quickTries: [
+      {
+        labelEn: 'Add .Closed arm',
+        labelFa: 'افزودن .Closed',
+        code: `namespace t\n\nenum Door {\n    Open\n    Closed\n}\n\nfn label(d: Door) -> str {\n    match d {\n        .Open => "open",\n        .Closed => "closed",\n    }\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("\${label(.Open)}\\n")?\n}`,
+        noteEn: 'Both states of Door are now covered cleanly.',
+        noteFa: 'حالا هر دو حالت `Door` توی `match` پوشش داده شدن.',
+      },
+    ],
+    check: (stdout, ok, code) => {
+      if (!ok || !code.includes('.Closed =>')) {
+        return {
+          passed: false,
+          messageEn: 'Add `.Closed => "closed",` inside `match d { ... }`.',
+          messageFa: 'خط `.Closed => "closed",` رو بذارید داخل `match d { ... }`.',
+        };
+      }
+      return stdout.some((l) => l.trim() === 'open')
+        ? { passed: true, messageEn: 'Exhaustive match! Every Door state is handled.', messageFa: 'درسته. همه حالت‌های `Door` پوشش داده شدن.' }
+        : { passed: false, messageEn: 'Run the program after adding `.Closed => "closed",`.', messageFa: 'بعد از اضافه کردن `.Closed` اجرا رو بزنید.' };
+    },
+  },
+  {
+    id: 'g-unit-test',
+    number: '09',
+    pillar: 'safety',
+    titleEn: 'Verify code with test and assert',
+    titleFa: 'چک کردن کد با test و assert',
+    shortEn: 'blood test',
+    shortFa: 'تست واحد',
+    taglineEn: 'Types · 3 of 3',
+    taglineFa: 'تایپ‌ها · ۳ از ۳',
+    explainEn:
+      'Put checks right next to your code using `test "..." { assert ... }`. Run them with `blood test`.',
+    explainFa:
+      'تست‌ها رو مستقیم کنار کدتون با `test "..." { assert ... }` بنویسید و با `blood test` اجراشون کنید.',
+    focusLines: [7, 8, 9],
+    taskEn: 'Fix the assertion on line 8 so `assert add(2, 3) == 5` passes.',
+    taskFa: 'خط ۸ رو اصلاح کنید تا `assert add(2, 3) == 5` پاس شه.',
+    hintEn: 'Change `6` to `5` on line 8.',
+    hintFa: 'توی خط ۸ عدد `6` رو بکنید `5`.',
+    starterCode: `namespace t
+
+fn add(a: u64, b: u64) -> u64 {
+    a + b
+}
+
+test "adds two numbers" {
+    assert add(2, 3) == 6
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${add(2, 3)}\\n")?
+}`,
+    solutionCode: `namespace t
+
+fn add(a: u64, b: u64) -> u64 {
+    a + b
+}
+
+test "adds two numbers" {
+    assert add(2, 3) == 5
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("\${add(2, 3)}\\n")?
+}`,
+    mode: 'test',
+    verification: 'verified',
+    quickTries: [
+      {
+        labelEn: 'Fix assertion to 5',
+        labelFa: 'اصلاح به 5',
+        code: `namespace t\n\nfn add(a: u64, b: u64) -> u64 {\n    a + b\n}\n\ntest "adds two numbers" {\n    assert add(2, 3) == 5\n}\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out("\${add(2, 3)}\\n")?\n}`,
+        noteEn: '2 + 3 equals 5, so the test passes.',
+        noteFa: '۲ به اضافه ۳ می‌شه ۵، پس تست پاس می‌شه.',
       },
     ],
     check: (_stdout, ok, code) => {
-      if (!ok || !code.includes('MemFs')) {
+      if (!ok || !code.includes('== 5')) {
         return {
           passed: false,
-          messageEn: 'Wrap the test body in `provide { std.sys.MemFs } { ... }` to resolve E0408.',
-          messageFa: 'برای رفع `E0408`، بدنه تست رو بذارید توی `provide { std.sys.MemFs } { ... }`.',
+          messageEn: 'Update the assertion to `assert add(2, 3) == 5` and run Tests.',
+          messageFa: 'توی خط ۸ بنویسید `assert add(2, 3) == 5` و تست‌ها رو اجرا کنید.',
         };
       }
       return {
         passed: true,
-        messageEn: 'Zero to Hero complete! You mastered variables, functions, and Blood safety rails.',
-        messageFa: 'عالیه. هر ۹ تمرین شروع سریع رو تموم کردید و الان پایه‌های Blood دستتونه.',
+        messageEn: 'All 9 quick-start steps complete! You now know real Blood v0.0.30 basics.',
+        messageFa: 'عالیه. هر ۹ قدم شروع سریع با سینتکس واقعی `v0.0.30` رو تموم کردید.',
       };
     },
   },
